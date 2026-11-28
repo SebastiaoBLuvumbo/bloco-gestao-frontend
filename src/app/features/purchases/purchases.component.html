@@ -1,0 +1,161 @@
+<section class="panel">
+  <div class="toolbar">
+    <div class="segmented" role="group" aria-label="Estado">
+      @for (f of filters; track f) {
+        <button type="button" [attr.aria-pressed]="status() === f" (click)="setStatus(f)">{{ f ? statusMeta[f].label : 'Todas' }}</button>
+      }
+    </div>
+    <label class="search">
+      <span class="sr-only">Pesquisar compras</span>
+      <app-icon name="search" [size]="16" />
+      <input class="input" type="search" placeholder="Motorista, telefone ou plano" (input)="onSearch($any($event.target).value)" />
+    </label>
+    @if (motorista()) { <button type="button" class="btn btn-ghost" (click)="clearDriverFilter()"><app-icon name="x" [size]="14" /> Só este motorista</button> }
+    <span class="spacer"></span>
+    @if (auth.can('purchases.create')) {
+      <button type="button" class="btn btn-primary" (click)="openCreate()"><app-icon name="plus" [size]="16" /> Registar compra</button>
+    }
+  </div>
+
+  @if (error()) {
+    <app-empty-state icon="alert" title="Não foi possível carregar as compras" [message]="error()!"><button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state>
+  } @else {
+    <div class="table-wrap">
+      <table class="data" [class.loading]="loading() && result()">
+        <thead><tr>
+          <th scope="col">Motorista</th><th scope="col">Plano</th><th scope="col" class="right">Valor</th>
+          <th scope="col" class="right">Créditos</th><th scope="col">Comprovativos</th><th scope="col">Estado</th><th scope="col">Data</th>
+          <th scope="col" class="actions"><span class="sr-only">Acções</span></th>
+        </tr></thead>
+        <tbody>
+          @for (p of result()?.data ?? []; track p.id) {
+            <tr [class.highlight]="p.status === 'pending_validation'">
+              <td><strong class="name">{{ p.driverName }}</strong><span class="sub">{{ p.source === 'app' ? 'pela app' : 'no backoffice' }}</span></td>
+              <td>{{ p.plan.name }}</td>
+              <td class="right money">{{ formatKz(p.plan.price) }}</td>
+              <td class="right num">{{ p.plan.credits }}</td>
+              <td>@if (p.proofs.length) { <span class="files"><app-icon name="file" [size]="15" /> {{ p.proofs.length }}</span> } @else { <span class="subtle">—</span> }</td>
+              <td><span class="tone" [class]="statusMeta[p.status].tone">{{ statusMeta[p.status].label }}</span></td>
+              <td class="muted nowrap">{{ p.createdAt | date: 'dd/MM/y HH:mm' }}</td>
+              <td class="actions">
+                <button type="button" class="btn sm" [class.btn-primary]="p.status === 'pending_validation' && auth.can('purchases.validate')" (click)="open(p.id)">
+                  {{ p.status === 'pending_validation' && auth.can('purchases.validate') ? 'Validar' : 'Ver' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (result(); as r) { @if (r.meta.total === 0) {
+        <app-empty-state [icon]="status() === 'pending_validation' ? 'check' : 'receipt'"
+                         [title]="status() === 'pending_validation' ? 'Nada por validar' : 'Nenhuma compra encontrada'"
+                         message="Os motoristas compram planos na app e anexam o comprovativo; também podem ser registadas aqui." />
+      } }
+    </div>
+    @if (result(); as r) { @if (r.meta.total > 0) { <app-pagination [meta]="r.meta" (pageChange)="goTo($event)" /> } }
+  }
+</section>
+
+@if (viewing(); as p) {
+  <app-modal [title]="'Compra de ' + p.driverName" [subtitle]="p.plan.name + ', ' + p.plan.credits + ' itinerário(s), ' + formatKz(p.plan.price)" size="wide" (closed)="close()">
+    <div class="head-line">
+      <span class="tone" [class]="statusMeta[p.status].tone">{{ statusMeta[p.status].label }}</span>
+      @if (p.reviewedByName) { <span class="subtle">{{ p.status === 'approved' ? 'Aprovada' : 'Rejeitada' }} por {{ p.reviewedByName }} em {{ p.reviewedAt | date: "d 'de' MMM, HH:mm" }}</span> }
+    </div>
+    @if (p.status === 'rejected' && p.rejectionReason) {
+      <div class="form-alert" style="margin-bottom: 14px"><app-icon name="alert" [size]="16" /><span>Motivo: {{ p.rejectionReason }}</span></div>
+    }
+
+    <div class="layout">
+      <section class="proof-area">
+        <h3 class="sub">Comprovativo</h3>
+        @if (selectedProof(); as f) {
+          <app-proof-viewer [purchaseId]="p.id" [proof]="f" />
+        } @else {
+          <app-empty-state icon="file" title="Sem comprovativo" message="O motorista ainda não anexou o comprovativo de pagamento." />
+        }
+        @if (p.proofs.length > 1) {
+          <ul class="proofs">
+            @for (f of p.proofs; track f.id; let i = $index) {
+              <li><button type="button" [class.active]="selectedProof()?.id === f.id" (click)="selectedProof.set(f)">
+                <app-icon name="file" [size]="14" /> {{ i + 1 }}. {{ f.fileName }}
+                <span class="subtle">{{ f.uploadedBy === 'driver' ? 'motorista' : f.uploadedByName }}, {{ f.uploadedAt | date: 'dd/MM HH:mm' }}</span>
+              </button></li>
+            }
+          </ul>
+        } @else if (selectedProof(); as f) {
+          <p class="meta">{{ f.fileName }} · {{ size(f.size) }} · enviado {{ f.uploadedBy === 'driver' ? 'pelo motorista' : 'por ' + f.uploadedByName }} em {{ f.uploadedAt | date: "d 'de' MMM, HH:mm" }}</p>
+        }
+        @if (auth.can('purchases.create') && canAttach(p)) {
+          <input #picker type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden (change)="uploadProof(p, picker)" />
+          <button type="button" class="btn sm attach" (click)="picker.click()" [disabled]="uploading()">
+            @if (uploading()) { <app-spinner [size]="14" /> A enviar… } @else { <app-icon name="upload" [size]="15" /> Anexar comprovativo (JPG, PNG, PDF)}
+          </button>
+        }
+      </section>
+
+      <aside>
+        <h3 class="sub">Histórico</h3>
+        <ol class="timeline">
+          @for (h of p.history; track $index) {
+            <li [attr.data-type]="h.type">
+              <strong>{{ eventLabel[h.type] }}</strong>
+              <span class="subtle">{{ h.byName }}, {{ h.at | date: 'dd/MM/y HH:mm' }}</span>
+              @if (h.note && h.type !== 'proof_uploaded') { <span class="note">“{{ h.note }}”</span> }
+            </li>
+          }
+        </ol>
+      </aside>
+    </div>
+
+    @if (rejecting()) {
+      <div class="field reject">
+        <label for="reason">Motivo da rejeição (o motorista vê-o na app)</label>
+        <textarea id="reason" class="textarea" rows="2" maxlength="300" [value]="reason()" (input)="reason.set($any($event.target).value)"
+                  placeholder="Ex.: o valor transferido não corresponde ao plano"></textarea>
+      </div>
+    }
+
+    <div modal-footer class="modal-actions">
+      @if (busy()) { <app-spinner [size]="14" /> }
+      @if (auth.can('purchases.create') && ['awaiting_proof', 'pending_validation', 'rejected'].includes(p.status) && !rejecting()) {
+        <button type="button" class="btn btn-ghost" style="margin-right: auto" (click)="cancel(p)" [disabled]="busy()">Cancelar compra</button>
+      }
+      @if (p.status === 'pending_validation') {
+        @if (auth.can('purchases.validate')) {
+          @if (rejecting()) {
+            <button type="button" class="btn btn-ghost" (click)="rejecting.set(false)">Voltar</button>
+            <button type="button" class="btn btn-danger" (click)="reject(p)" [disabled]="busy() || reason().trim().length < 3">Rejeitar comprovativo</button>
+          } @else {
+            <button type="button" class="btn" (click)="rejecting.set(true)" [disabled]="busy()">Rejeitar</button>
+            <button type="button" class="btn btn-primary" (click)="approve(p)" [disabled]="busy()"><app-icon name="check" [size]="16" /> Aprovar</button>
+          }
+        } @else {
+          <span class="footer-hint">A validação é feita por um Administrador.</span>
+        }
+      }
+    </div>
+  </app-modal>
+}
+
+@if (creating()) {
+  <app-modal title="Registar compra" subtitle="Para um motorista que pagou fora da app. Depois anexe o comprovativo." (closed)="creating.set(false)">
+    <div class="form-grid">
+      <div class="field"><label for="n-driver">Motorista</label>
+        <select id="n-driver" class="select" (change)="newDriver.set($any($event.target).value)">
+          <option value="" [selected]="!newDriver()">Escolher motorista</option>
+          @for (d of drivers(); track d.id) { <option [value]="d.id" [selected]="d.id === newDriver()">{{ d.name }} ({{ d.phone }})</option> }
+        </select></div>
+      <div class="field"><label for="n-plan">Plano</label>
+        <select id="n-plan" class="select" (change)="newPlan.set($any($event.target).value)">
+          <option value="">Escolher plano</option>
+          @for (pl of plans(); track pl.id) { <option [value]="pl.id">{{ pl.name }}: {{ pl.credits }} itinerários, {{ formatKz(pl.price) }}</option> }
+        </select></div>
+      @if (selectedPlan(); as pl) { <p class="hint">Depois de validado o comprovativo, o motorista recebe {{ pl.credits }} créditos.</p> }
+    </div>
+    <div modal-footer class="modal-actions">
+      <button type="button" class="btn btn-ghost" (click)="creating.set(false)">Cancelar</button>
+      <button type="button" class="btn btn-primary" (click)="create()" [disabled]="busy() || !newDriver() || !newPlan()">Registar compra</button>
+    </div>
+  </app-modal>
+}

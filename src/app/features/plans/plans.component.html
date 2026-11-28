@@ -1,0 +1,78 @@
+<div class="toolbar-row">
+  <p class="muted">Cada plano dá um número de itinerários (créditos). Só os planos activos aparecem na app.</p>
+  @if (auth.can('plans.manage')) {
+    <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo plano</button>
+  }
+</div>
+
+@if (error()) {
+  <div class="panel"><app-empty-state icon="alert" title="Não foi possível carregar os planos" [message]="error()!">
+    <button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state></div>
+} @else if (list(); as plans) {
+  @if (plans.length) {
+    <div class="cards">
+      @for (p of plans; track p.id) {
+        <article class="plan" [class.off]="!p.active">
+          <header>
+            <h3>{{ p.name }}</h3>
+            <span class="tone" [class.ok]="p.active">{{ p.active ? 'Activo' : 'Desactivado' }}</span>
+          </header>
+          <div class="price money">{{ formatKz(p.price) }}</div>
+          <div class="credits"><strong class="num">{{ p.credits }}</strong> {{ p.credits === 1 ? 'itinerário' : 'itinerários' }}
+            <span class="subtle">({{ formatKz(pricePerCredit(p)) }} cada)</span></div>
+          @if (p.description) { <p class="desc">{{ p.description }}</p> }
+          <footer>
+            <span class="subtle">{{ p.purchaseCount }} {{ p.purchaseCount === 1 ? 'compra' : 'compras' }}</span>
+            @if (auth.can('plans.manage')) {
+              <span class="actions">
+                <button type="button" class="btn sm" (click)="toggle(p)">{{ p.active ? 'Desactivar' : 'Activar' }}</button>
+                <button type="button" class="icon-btn" (click)="open(p)" [attr.aria-label]="'Editar ' + p.name"><app-icon name="edit" [size]="16" /></button>
+                <button type="button" class="icon-btn danger" (click)="remove(p)" [attr.aria-label]="'Eliminar ' + p.name"><app-icon name="trash" [size]="16" /></button>
+              </span>
+            }
+          </footer>
+        </article>
+      }
+    </div>
+  } @else {
+    <div class="panel"><app-empty-state icon="tag" title="Ainda não há planos" message="Crie os pacotes de itinerários que os motoristas vão comprar na app.">
+      @if (auth.can('plans.manage')) { <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo plano</button> }
+    </app-empty-state></div>
+  }
+} @else {
+  <div class="panel" style="padding: 24px"><span class="skeleton" style="width: 40%"></span></div>
+}
+
+@if (editing() !== undefined) {
+  <app-modal [title]="editing() ? 'Editar plano' : 'Novo plano'" subtitle="As compras já feitas mantêm o preço e os créditos da altura." (closed)="editing.set(undefined)">
+    <form id="plan-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (formError()) { <div class="form-alert" role="alert"><app-icon name="alert" [size]="16" /><span>{{ formError() }}</span></div> }
+      <div class="field">
+        <label for="p-name">Nome</label>
+        <input id="p-name" class="input" formControlName="name" placeholder="Ex.: Mensal 30" [class.invalid]="fieldError(form.controls.name)" />
+        @if (fieldError(form.controls.name); as m) { <span class="field-error">{{ m }}</span> }
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="p-credits">Itinerários incluídos</label>
+          <input id="p-credits" class="input num" type="number" min="1" step="1" formControlName="credits" [class.invalid]="fieldError(form.controls.credits)" />
+          @if (fieldError(form.controls.credits); as m) { <span class="field-error">{{ m }}</span> }
+        </div>
+        <div class="field">
+          <label for="p-price">Preço (Kz)</label>
+          <input id="p-price" class="input num" type="number" min="0" step="0.01" formControlName="price" [class.invalid]="fieldError(form.controls.price)" />
+          @if (fieldError(form.controls.price); as m) { <span class="field-error">{{ m }}</span> }
+        </div>
+      </div>
+      <div class="field">
+        <label for="p-desc">Descrição <span class="optional">(opcional, aparece na app)</span></label>
+        <textarea id="p-desc" class="textarea" rows="2" formControlName="description"></textarea>
+      </div>
+      <label class="check"><input type="checkbox" formControlName="active" /> Activo (visível na app para compra)</label>
+    </form>
+    <div modal-footer class="modal-actions">
+      <button type="button" class="btn btn-ghost" (click)="editing.set(undefined)">Cancelar</button>
+      <button type="submit" form="plan-form" class="btn btn-primary" [disabled]="saving()">@if (saving()) { <app-spinner [size]="14" /> } {{ editing() ? 'Guardar' : 'Criar plano' }}</button>
+    </div>
+  </app-modal>
+}

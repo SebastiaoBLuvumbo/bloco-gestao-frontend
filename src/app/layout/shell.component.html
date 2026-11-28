@@ -1,0 +1,66 @@
+<a class="skip" href="#conteudo">Saltar para o conteúdo</a>
+
+<aside class="sidebar" [class.open]="menuOpen()" aria-label="Navegação principal">
+  <div class="brand">
+    <a routerLink="/dashboard" aria-label="BLOCO — ir para o Dashboard"><app-logo /></a>
+    <button type="button" class="icon-btn close" (click)="menuOpen.set(false)" aria-label="Fechar menu">
+      <app-icon name="x" />
+    </button>
+  </div>
+
+  <nav class="nav">
+    @for (item of visibleNav(); track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="active" #rla="routerLinkActive"
+         [attr.aria-current]="rla.isActive ? 'page' : null">
+        <app-icon [name]="item.icon" />
+        <span>{{ item.label }}</span>
+      </a>
+    }
+    <button type="button" class="logout" (click)="logout()">
+      <app-icon name="logout" />
+      <span>Terminar sessão</span>
+    </button>
+  </nav>
+
+  <div class="profile">
+    @if (auth.admin(); as admin) {
+      <span class="avatar">{{ adminInitials() }}</span>
+      <div class="who">
+        <strong>{{ admin.name }}</strong>
+        <span>{{ roleLabel() }}</span>
+      </div>
+    } @else {
+      <span class="avatar"></span>
+      <div class="who"><span class="skeleton" style="width: 110px"></span></div>
+    }
+  </div>
+</aside>
+
+@if (menuOpen()) {
+  <div class="scrim" (click)="menuOpen.set(false)"></div>
+}
+
+<div class="main">
+  <header class="topbar">
+    <button type="button" class="icon-btn menu" (click)="menuOpen.set(true)" aria-label="Abrir menu">
+      <app-icon name="menu" [size]="20" />
+    </button>
+    <div class="heading">
+      <h1>{{ page().title }}</h1>
+      @if (page().description) { <p>{{ page().description }}</p> }
+    </div>
+    @if (auth.admin(); as admin) {
+      <a class="me" routerLink="/definicoes" [attr.aria-label]="'Conta de ' + admin.name">
+        <span class="me-text">
+          <strong>{{ admin.name }}</strong>
+          <span>{{ roleLabel() }}</span>
+        </span>
+        <span class="avatar">{{ adminInitials() }}</span>
+      </a>
+    }
+  </header>
+
+  <main id="conteudo" class="content" tabindex="-1">
+    <router-outlet />
+  </main>
+</div>

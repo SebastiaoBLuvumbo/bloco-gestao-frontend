@@ -1,0 +1,168 @@
+<section class="panel">
+  <div class="toolbar">
+    <div class="segmented" role="group" aria-label="Estado">
+      @for (f of filters; track f) { <button type="button" [attr.aria-pressed]="status() === f" (click)="setStatus(f)">{{ f ? statusMeta[f].label : 'Todos' }}</button> }
+    </div>
+    <label><span class="sr-only">Origem</span>
+      <select class="select" (change)="setSource($any($event.target).value)">
+        <option value="">Todas as origens</option><option value="backoffice">Criados no backoffice</option><option value="app">Criados na app</option>
+      </select></label>
+    <label class="search"><span class="sr-only">Pesquisar</span><app-icon name="search" [size]="16" />
+      <input class="input" type="search" placeholder="Nome, motorista ou prédio" (input)="onSearch($any($event.target).value)" /></label>
+    @if (motorista()) { <button type="button" class="btn btn-ghost" (click)="clearDriverFilter()"><app-icon name="x" [size]="14" /> Só este motorista</button> }
+    <span class="spacer"></span>
+    @if (auth.can('itineraries.manage')) {
+      <button type="button" class="btn btn-primary" (click)="openCreate()"><app-icon name="plus" [size]="16" /> Novo itinerário</button>
+    }
+  </div>
+
+  @if (error()) {
+    <app-empty-state icon="alert" title="Não foi possível carregar os itinerários" [message]="error()!"><button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state>
+  } @else {
+    <div class="table-wrap">
+      <table class="data" [class.loading]="loading() && result()">
+        <thead><tr>
+          <th scope="col">Itinerário</th><th scope="col">Motorista</th><th scope="col">Paragens</th>
+          <th scope="col">Estado</th><th scope="col">Agendado</th><th scope="col">Criado</th>
+          <th scope="col" class="actions"><span class="sr-only">Acções</span></th>
+        </tr></thead>
+        <tbody>
+          @for (it of result()?.data ?? []; track it.id) {
+            <tr>
+              <td><button type="button" class="link-btn" (click)="open(it)">{{ it.name }}</button><span class="sub">{{ it.source === 'app' ? 'criado na app' : 'por ' + it.createdByName }}</span></td>
+              <td>{{ it.driverName }}</td>
+              <td class="nowrap">
+                <span class="num">{{ it.stops.length }}</span>
+                @if (it.status !== 'planned') { <span class="subtle"> ({{ visited(it) }} visitadas)</span> }
+                <span class="sub">{{ it.stops[0]?.name }}@if (it.stops.length > 1) { → {{ it.stops[it.stops.length - 1].name }} }</span>
+              </td>
+              <td><span class="tone" [class]="statusMeta[it.status].tone">{{ statusMeta[it.status].label }}</span></td>
+              <td class="muted nowrap">{{ it.scheduledFor ? (it.scheduledFor | date: 'dd/MM/y HH:mm') : '—' }}</td>
+              <td class="muted nowrap">{{ it.createdAt | date: 'dd/MM/y' }}</td>
+              <td class="actions"><button type="button" class="icon-btn" (click)="open(it)" [attr.aria-label]="'Ver ' + it.name"><app-icon name="eye" [size]="17" /></button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (result(); as r) { @if (r.meta.total === 0) {
+        <app-empty-state icon="route" title="Nenhum itinerário" message="Cada itinerário é uma rota pelos prédios do levantamento e usa 1 crédito do motorista." />
+      } }
+    </div>
+    @if (result(); as r) { @if (r.meta.total > 0) { <app-pagination [meta]="r.meta" (pageChange)="goTo($event)" /> } }
+  }
+</section>
+
+@if (viewing(); as it) {
+  <app-modal [title]="it.name" [subtitle]="it.driverName + ', ' + it.stops.length + ' paragens'" size="wide" (closed)="viewing.set(null)">
+    <div class="head-line">
+      <span class="tone" [class]="statusMeta[it.status].tone">{{ statusMeta[it.status].label }}</span>
+      @if (it.creditRefunded) { <span class="subtle">crédito devolvido</span> }
+      @if (it.scheduledFor) { <span class="subtle">agendado para {{ it.scheduledFor | date: "d 'de' MMM, HH:mm" }}</span> }
+    </div>
+    <div class="layout">
+      <section>
+        <app-route-map [stops]="it.stops" />
+        <a class="route-link" [href]="routeLink(it.stops)" target="_blank" rel="noopener"><app-icon name="external" [size]="14" /> Abrir a rota no Google Maps</a>
+        @if (it.notes) { <p class="notes">{{ it.notes }}</p> }
+      </section>
+      <section>
+        <h3 class="sub">Viagem</h3>
+        <ol class="timeline">
+          <li><strong>Criado</strong><span class="subtle">{{ it.createdByName }}, {{ it.createdAt | date: 'dd/MM/y HH:mm' }}</span></li>
+          @if (it.startedAt) { <li data-type="start"><strong>Início</strong><span class="subtle">{{ it.startedAt | date: 'dd/MM/y HH:mm' }}</span></li> }
+          @for (s of it.stops; track s.buildingId; let i = $index) {
+            <li [attr.data-type]="s.arrivedAt ? 'arrived' : 'pending'">
+              <strong>{{ i + 1 }}. {{ s.name }} <span class="subtle">Bloco {{ s.blockCode }}</span></strong>
+              <span class="subtle">
+                @if (s.arrivedAt) { Chegada às {{ s.arrivedAt | date: 'HH:mm' }} } @else { {{ it.status === 'planned' || it.status === 'in_progress' ? 'Por visitar' : 'Não visitada' }} }
+                · <a [href]="mapsLink(s.latitude, s.longitude)" target="_blank" rel="noopener">mapa</a>
+              </span>
+            </li>
+          }
+          @if (it.completedAt) { <li data-type="done"><strong>Concluído</strong><span class="subtle">{{ it.completedAt | date: 'dd/MM/y HH:mm' }}</span></li> }
+          @if (it.cancelledAt) { <li data-type="cancel"><strong>Cancelado</strong><span class="subtle">{{ it.cancelledAt | date: 'dd/MM/y HH:mm' }}</span></li> }
+        </ol>
+      </section>
+    </div>
+    <div modal-footer class="modal-actions">
+      @if (auth.can('itineraries.manage')) {
+        @if (it.status === 'planned' || it.status === 'in_progress') { <button type="button" class="btn btn-ghost" style="color: var(--danger); margin-right: auto" (click)="cancel(it)">Cancelar itinerário</button> }
+        @if (it.status === 'planned') { <button type="button" class="btn btn-primary" (click)="openEdit(it)"><app-icon name="edit" [size]="15" /> Editar</button> }
+      }
+    </div>
+  </app-modal>
+}
+
+@if (draft(); as d) {
+  <app-modal [title]="d.id ? 'Editar itinerário' : 'Novo itinerário'" [subtitle]="d.id ? 'Só antes de o motorista começar.' : 'Usa 1 crédito do motorista. Cancelar antes de começar devolve-o.'" size="wide" (closed)="draft.set(null)">
+    @if (formError()) { <div class="form-alert" role="alert" style="margin-bottom: 14px"><app-icon name="alert" [size]="16" /><span>{{ formError() }}</span></div> }
+    <div class="form-row">
+      <div class="field"><label for="i-name">Nome</label>
+        <input id="i-name" class="input" [value]="d.name" (input)="patch({ name: $any($event.target).value })" placeholder="Ex.: Entregas da manhã" /></div>
+      <div class="field"><label for="i-driver">Motorista</label>
+        @if (d.id) { <input id="i-driver" class="input" [value]="viewingDriverName(d)" readonly /> }
+        @else {
+          <select id="i-driver" class="select" (change)="patch({ driverId: $any($event.target).value })">
+            <option value="" [selected]="!d.driverId">Escolher motorista</option>
+            @for (dr of drivers(); track dr.id) { <option [value]="dr.id" [selected]="dr.id === d.driverId">{{ dr.name }} ({{ dr.credits }} créditos)</option> }
+          </select>
+          @if (selectedDriver(); as sd) {
+            @if (sd.credits < 1) { <span class="field-error">Sem créditos: é preciso comprar um plano.</span> }
+            @else { <span class="hint">Fica com {{ sd.credits - 1 }} crédito(s) depois de criar.</span> }
+          }
+        }</div>
+    </div>
+    <div class="form-row" style="margin-top: 12px">
+      <div class="field"><label for="i-when">Agendado para <span class="optional">(opcional)</span></label>
+        <input id="i-when" class="input" type="datetime-local" [value]="d.scheduledFor" (input)="patch({ scheduledFor: $any($event.target).value })" /></div>
+      <div class="field"><label for="i-notes">Notas <span class="optional">(opcional)</span></label>
+        <input id="i-notes" class="input" [value]="d.notes" (input)="patch({ notes: $any($event.target).value })" /></div>
+    </div>
+
+    <div class="builder">
+      <section>
+        <h3 class="sub">Prédios do levantamento</h3>
+        <div class="bfilters">
+          <select class="select" aria-label="Bloco" (change)="setBlock($any($event.target).value)">
+            <option value="">Todos os blocos</option>
+            @for (b of blocks(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
+          </select>
+          <input class="input" type="search" placeholder="Pesquisar prédio (ex.: R14)" (input)="onBuildingSearch($any($event.target).value)" />
+        </div>
+        <ul class="results">
+          @for (b of results(); track b.id) {
+            <li>
+              <span><strong>{{ b.name }}</strong><span class="subtle">Bloco {{ b.blockCode }}{{ b.storeCount ? ', ' + b.storeCount + (b.storeCount === 1 ? ' loja' : ' lojas') : '' }}</span></span>
+              <button type="button" class="btn sm" (click)="add(b)" [disabled]="isAdded(b)">{{ isAdded(b) ? 'Adicionado' : 'Adicionar' }}</button>
+            </li>
+          } @empty {
+            <li class="empty">Nenhum prédio com coordenadas encontrado. Só os prédios aceites no levantamento, com coordenadas, podem ser paragens.</li>
+          }
+        </ul>
+      </section>
+      <section>
+        <h3 class="sub">Paragens ({{ d.stops.length }}/25)</h3>
+        @if (d.stops.length) {
+          <ol class="stops">
+            @for (s of d.stops; track s.id; let i = $index) {
+              <li>
+                <span class="n">{{ i + 1 }}</span>
+                <span class="nm"><strong>{{ s.name }}</strong> <span class="subtle">Bloco {{ s.blockCode }}</span></span>
+                <button type="button" class="icon-btn sm" (click)="move(i, -1)" [disabled]="i === 0" [attr.aria-label]="'Subir ' + s.name"><app-icon name="arrowUp" [size]="15" /></button>
+                <button type="button" class="icon-btn sm" (click)="move(i, 1)" [disabled]="i === d.stops.length - 1" [attr.aria-label]="'Descer ' + s.name"><app-icon name="arrowDown" [size]="15" /></button>
+                <button type="button" class="icon-btn sm danger" (click)="removeStop(i)" [attr.aria-label]="'Remover ' + s.name"><app-icon name="x" [size]="15" /></button>
+              </li>
+            }
+          </ol>
+          <app-route-map [stops]="previewStops()" />
+        } @else {
+          <p class="muted empty-stops">Acrescente os prédios pela ordem em que o motorista os vai visitar.</p>
+        }
+      </section>
+    </div>
+    <div modal-footer class="modal-actions">
+      <button type="button" class="btn btn-ghost" (click)="draft.set(null)">Cancelar</button>
+      <button type="button" class="btn btn-primary" (click)="save()" [disabled]="saving()">@if (saving()) { <app-spinner [size]="14" /> } {{ d.id ? 'Guardar' : 'Criar itinerário' }}</button>
+    </div>
+  </app-modal>
+}

@@ -1,0 +1,100 @@
+@if (error()) {
+  <div class="panel">
+    <app-empty-state icon="alert" title="Não foi possível carregar o Dashboard" [message]="error()!">
+      <button type="button" class="btn" (click)="load()">Tentar novamente</button>
+    </app-empty-state>
+  </div>
+} @else if (d(); as d) {
+  <div class="context">
+    <div>
+      <h2>Gestão da aplicação</h2>
+      <p class="muted">Dados dos prédios vindos do levantamento; vendas e viagens dos motoristas.</p>
+    </div>
+    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
+      @if (loading()) { <app-spinner [size]="14" /> } @else { <app-icon name="refresh" [size]="16" /> } Actualizar
+    </button>
+  </div>
+
+  <section class="kpis">
+    <a class="kpi" routerLink="/compras" [class.alert]="d.purchases.pendingValidation > 0">
+      <span class="kpi-label"><app-icon name="receipt" [size]="16" /> Comprovativos por validar</span>
+      <strong class="kpi-value num">{{ d.purchases.pendingValidation }}</strong>
+      <span class="kpi-foot">{{ d.purchases.awaitingProof }} compra(s) ainda sem comprovativo</span>
+    </a>
+    <a class="kpi" routerLink="/motoristas">
+      <span class="kpi-label"><app-icon name="car" [size]="16" /> Motoristas activos</span>
+      <strong class="kpi-value num">{{ d.drivers.active }}</strong>
+      <span class="kpi-foot">{{ d.drivers.withCredits }} com créditos, de {{ d.drivers.total }} registados</span>
+    </a>
+    <div class="kpi">
+      <span class="kpi-label"><app-icon name="coins" [size]="16" /> Vendas aprovadas</span>
+      <strong class="kpi-value money">{{ formatKz(d.purchases.revenue) }}</strong>
+      <span class="kpi-foot">{{ d.purchases.approved }} compra(s); {{ d.purchases.approvedThisMonth }} este mês</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label"><app-icon name="route" [size]="16" /> Créditos</span>
+      <strong class="kpi-value num">{{ d.drivers.creditsAvailable | number }}</strong>
+      <span class="kpi-foot">disponíveis; {{ d.purchases.creditsSold | number }} vendidos no total</span>
+    </div>
+  </section>
+
+  <section class="grid">
+    <article class="panel">
+      <header class="panel-head">
+        <div><h3 class="panel-title">Por validar</h3><p class="panel-desc">Comprovativos mais antigos primeiro.</p></div>
+        <a routerLink="/compras" class="link">Ver todas</a>
+      </header>
+      <div class="panel-body">
+        @if (d.pendingValidation.length) {
+          <ul class="list">
+            @for (p of d.pendingValidation; track p.id) {
+              <li>
+                <div>
+                  <strong>{{ p.driverName }}</strong>
+                  <span class="subtle">{{ p.plan.name }}, {{ p.plan.credits }} itinerário(s)</span>
+                </div>
+                <span class="money">{{ formatKz(p.plan.price) }}</span>
+                <a class="btn sm" routerLink="/compras" [queryParams]="{ ver: p.id }">{{ auth.can('purchases.validate') ? 'Validar' : 'Ver' }}</a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <app-empty-state icon="check" title="Nada por validar" message="Os comprovativos enviados pelos motoristas aparecem aqui." />
+        }
+      </div>
+    </article>
+
+    <article class="panel">
+      <header class="panel-head">
+        <div><h3 class="panel-title">Itinerários</h3><p class="panel-desc">{{ itTotal() }} no total, por estado.</p></div>
+        <a routerLink="/itinerarios" class="link">Ver todos</a>
+      </header>
+      <div class="panel-body">
+        <div class="stack" role="img" [attr.aria-label]="'Itinerários por estado'">
+          @for (s of order; track s) { <span class="seg" [attr.data-s]="s" [style.width.%]="share(d.itineraries[s])"></span> }
+        </div>
+        <ul class="stack-key">
+          @for (s of order; track s) {
+            <li><i class="sw" [attr.data-s]="s"></i> {{ statusMeta[s].label }} <strong class="num">{{ d.itineraries[s] }}</strong></li>
+          }
+        </ul>
+        <h4 class="sub">Recentes</h4>
+        @if (d.recentItineraries.length) {
+          <ul class="list compact">
+            @for (it of d.recentItineraries; track it.id) {
+              <li>
+                <div><strong>{{ it.name }}</strong><span class="subtle">{{ it.driverName }}, {{ it.stops.length }} paragens</span></div>
+                <span class="tone" [class]="statusMeta[it.status].tone">{{ statusMeta[it.status].label }}</span>
+                <span class="subtle nowrap">{{ it.createdAt | timeAgo }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted" style="font-size: 14px">Ainda não há itinerários.</p>
+        }
+      </div>
+    </article>
+  </section>
+} @else {
+  <div class="panel" style="padding: 24px"><span class="skeleton" style="width: 40%"></span></div>
+}

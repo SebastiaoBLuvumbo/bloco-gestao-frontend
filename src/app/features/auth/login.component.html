@@ -1,0 +1,106 @@
+<div class="page">
+  <section class="card">
+    <app-logo [size]="30" />
+
+    <div class="intro">
+      @switch (mode()) {
+        @case ('reset') {
+          <h1>Redefinir palavra-passe</h1>
+          <p>Indique o email da sua conta e enviamos as instruções.</p>
+        }
+        @case ('first') {
+          <h1>Primeiro acesso</h1>
+          <p>Use o email com que foi registado no backoffice e escolha a sua palavra-passe.</p>
+        }
+        @default {
+          <h1>Entrar no backoffice</h1>
+          <p>Área reservada à equipa da plataforma BLOCO.</p>
+        }
+      }
+    </div>
+
+    @if (!configured) {
+      <div class="form-alert" role="alert">
+        <app-icon name="alert" [size]="16" />
+        <span>O Firebase ainda não está configurado. Preencha <code>firebase</code> em <code>src/environments</code>.</span>
+      </div>
+    }
+    @if (expired && !error()) {
+      <div class="form-alert warn" role="status">
+        <app-icon name="alert" [size]="16" />
+        <span>A sua sessão terminou. Entre novamente para continuar.</span>
+      </div>
+    }
+    @if (forbidden && !error()) {
+      <div class="form-alert" role="status">
+        <app-icon name="alert" [size]="16" />
+        <span>Esta conta deixou de ter acesso ao backoffice.</span>
+      </div>
+    }
+    @if (error()) {
+      <div class="form-alert" role="alert">
+        <app-icon name="alert" [size]="16" />
+        <span>{{ error() }}</span>
+      </div>
+    }
+    @if (info()) {
+      <div class="form-alert ok" role="status">
+        <app-icon name="check" [size]="16" />
+        <span>{{ info() }}</span>
+      </div>
+    }
+
+    <form class="form-grid" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" class="input" type="email" formControlName="email" autocomplete="username"
+               placeholder="nome@exemplo.ao" [class.invalid]="fieldError(form.controls.email)"
+               [attr.aria-invalid]="!!fieldError(form.controls.email)" aria-describedby="email-error" />
+        @if (fieldError(form.controls.email); as msg) { <span id="email-error" class="field-error">{{ msg }}</span> }
+      </div>
+
+      @if (mode() !== 'reset') {
+        <div class="field">
+          <div class="label-row">
+            <label for="password">{{ mode() === 'first' ? 'Nova palavra-passe' : 'Palavra-passe' }}</label>
+            @if (mode() === 'login') { <button type="button" class="link-btn" (click)="setMode('reset')">Esqueceu-se?</button> }
+          </div>
+          <div class="password">
+            <input id="password" class="input" [type]="showPassword() ? 'text' : 'password'" formControlName="password"
+                   autocomplete="current-password" [class.invalid]="fieldError(form.controls.password)"
+                   [attr.aria-invalid]="!!fieldError(form.controls.password)" aria-describedby="password-error" />
+            <button type="button" class="icon-btn" (click)="showPassword.set(!showPassword())"
+                    [attr.aria-label]="showPassword() ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe'">
+              <app-icon [name]="showPassword() ? 'eyeOff' : 'eye'" [size]="17" />
+            </button>
+          </div>
+          @if (fieldError(form.controls.password); as msg) { <span id="password-error" class="field-error">{{ msg }}</span> }
+        </div>
+
+        @if (mode() === 'first') {
+          <div class="field">
+            <label for="confirm">Repetir a palavra-passe</label>
+            <input id="confirm" class="input" [type]="showPassword() ? 'text' : 'password'" [formControl]="confirm" autocomplete="new-password" />
+            <span class="hint">Mínimo de 8 caracteres.</span>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" [disabled]="loading() || !configured">
+            @if (loading()) { <app-spinner /> A criar… } @else { Criar palavra-passe }
+          </button>
+          <button type="button" class="btn btn-ghost btn-block" (click)="setMode('login')">Voltar ao login</button>
+        } @else {
+          <button type="submit" class="btn btn-primary btn-block" [disabled]="loading() || !configured">
+            @if (loading()) { <app-spinner /> A entrar… } @else { Entrar }
+          </button>
+          <p class="first">É a primeira vez? <button type="button" class="link-btn" (click)="setMode('first')">Primeiro acesso</button></p>
+        }
+      } @else {
+        <button type="submit" class="btn btn-primary btn-block" [disabled]="loading() || !configured">
+          @if (loading()) { <app-spinner /> A enviar… } @else { Enviar instruções }
+        </button>
+        <button type="button" class="btn btn-ghost btn-block" (click)="setMode('login')">Voltar ao login</button>
+      }
+    </form>
+  </section>
+
+  <p class="foot">Centralidade do Kilamba, Luanda</p>
+</div>
