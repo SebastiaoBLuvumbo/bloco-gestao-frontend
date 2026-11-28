@@ -107,7 +107,7 @@
             @for (dr of drivers(); track dr.id) { <option [value]="dr.id" [selected]="dr.id === d.driverId">{{ dr.name }} ({{ dr.credits }} créditos)</option> }
           </select>
           @if (selectedDriver(); as sd) {
-            @if (sd.credits < 1) { <span class="field-error">Sem créditos: é preciso comprar um plano.</span> }
+            @if (sd.credits < 1) { <span class="field-error">Sem créditos: é preciso comprar um pacote.</span> }
             @else { <span class="hint">Fica com {{ sd.credits - 1 }} crédito(s) depois de criar.</span> }
           }
         }</div>

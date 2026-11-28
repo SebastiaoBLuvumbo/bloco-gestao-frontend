@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Plan } from '../../core/models/api.models';
+import { Package } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmService } from '../../core/services/confirm.service';
-import { PlansService } from '../../core/services/gestao.service';
+import { PackagesService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
 import { formatKz } from '../../core/utils/labels';
@@ -14,14 +14,14 @@ import { ModalComponent } from '../../shared/components/modal.component';
 import { SpinnerComponent } from '../../shared/components/spinner.component';
 
 @Component({
-  selector: 'app-plans',
+  selector: 'app-packages',
   imports: [ReactiveFormsModule, IconComponent, EmptyStateComponent, ModalComponent, SpinnerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './plans.component.html',
-  styleUrl: './plans.component.scss',
+  templateUrl: './packages.component.html',
+  styleUrl: './packages.component.scss',
 })
-export class PlansComponent implements OnInit {
-  private readonly plans = inject(PlansService);
+export class PackagesComponent implements OnInit {
+  private readonly packages = inject(PackagesService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(FormBuilder);
@@ -29,9 +29,9 @@ export class PlansComponent implements OnInit {
   protected readonly formatKz = formatKz;
   protected readonly fieldError = fieldError;
 
-  protected readonly list = signal<Plan[] | null>(null);
+  protected readonly list = signal<Package[] | null>(null);
   protected readonly error = signal<string | null>(null);
-  protected readonly editing = signal<Plan | null | undefined>(undefined);
+  protected readonly editing = signal<Package | null | undefined>(undefined);
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
 
@@ -47,16 +47,16 @@ export class PlansComponent implements OnInit {
 
   load() {
     this.error.set(null);
-    this.plans.list({ page: 1, pageSize: 100 }).subscribe({
+    this.packages.list({ page: 1, pageSize: 100 }).subscribe({
       next: (r) => this.list.set(r.data),
-      error: (e) => this.error.set(apiErrorMessage(e, 'Não foi possível carregar os planos.')),
+      error: (e) => this.error.set(apiErrorMessage(e, 'Não foi possível carregar os pacotes.')),
     });
   }
 
-  open(plan: Plan | null) {
+  open(pkg: Package | null) {
     this.formError.set(null);
-    this.form.reset({ name: plan?.name ?? '', description: plan?.description ?? '', credits: plan?.credits ?? 10, price: plan?.price ?? 0, active: plan?.active ?? true });
-    this.editing.set(plan);
+    this.form.reset({ name: pkg?.name ?? '', description: pkg?.description ?? '', credits: pkg?.credits ?? 10, price: pkg?.price ?? 0, active: pkg?.active ?? true });
+    this.editing.set(pkg);
   }
 
   pricePerCredit(p: { price: number; credits: number }) { return p.credits ? p.price / p.credits : 0; }
@@ -67,28 +67,28 @@ export class PlansComponent implements OnInit {
     const body = { name: v.name.trim(), description: v.description.trim() || null, credits: Number(v.credits), price: Number(v.price), active: v.active };
     const current = this.editing();
     this.saving.set(true);
-    (current ? this.plans.update(current.id, body) : this.plans.create(body)).subscribe({
-      next: () => { this.saving.set(false); this.editing.set(undefined); this.toast.success(current ? 'Plano actualizado.' : 'Plano criado.'); this.load(); },
+    (current ? this.packages.update(current.id, body) : this.packages.create(body)).subscribe({
+      next: () => { this.saving.set(false); this.editing.set(undefined); this.toast.success(current ? 'Pacote actualizado.' : 'Pacote criado.'); this.load(); },
       error: (e) => { this.saving.set(false); this.formError.set(apiErrorMessage(e)); },
     });
   }
 
-  toggle(p: Plan) {
-    this.plans.setActive(p.id, !p.active).subscribe({
-      next: () => { this.toast.success(p.active ? 'Plano desactivado: deixa de aparecer na app.' : 'Plano activado: já aparece na app.'); this.load(); },
+  toggle(p: Package) {
+    this.packages.setActive(p.id, !p.active).subscribe({
+      next: () => { this.toast.success(p.active ? 'Pacote retirado da venda: deixa de aparecer na app.' : 'Pacote à venda: já aparece na app.'); this.load(); },
       error: (e) => this.toast.error(apiErrorMessage(e)),
     });
   }
 
-  async remove(p: Plan) {
+  async remove(p: Package) {
     const ok = await this.confirm.ask({
-      title: `Eliminar o plano ${p.name}?`,
-      message: p.purchaseCount ? 'Este plano já foi comprado e não pode ser eliminado; desactive-o.' : 'O plano deixa de existir. Esta acção é permanente.',
-      confirmLabel: 'Eliminar plano', danger: true,
+      title: `Eliminar o pacote ${p.name}?`,
+      message: p.purchaseCount ? 'Este pacote já foi vendido e não pode ser eliminado; retire-o da venda.' : 'O pacote deixa de existir. Esta acção é permanente.',
+      confirmLabel: 'Eliminar pacote', danger: true,
     });
     if (!ok) return;
-    this.plans.remove(p.id).subscribe({
-      next: () => { this.toast.success('Plano eliminado.'); this.load(); },
+    this.packages.remove(p.id).subscribe({
+      next: () => { this.toast.success('Pacote eliminado.'); this.load(); },
       error: (e) => this.toast.error(apiErrorMessage(e)),
     });
   }

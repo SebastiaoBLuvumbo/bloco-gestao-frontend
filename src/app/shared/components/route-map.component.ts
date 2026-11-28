@@ -21,7 +21,7 @@ export interface MapStop { name: string; latitude: number; longitude: number; ar
           </g>
         }
       </svg>
-      <p class="legend"><span class="dot visited"></span> visitada <span class="dot"></span> por visitar</p>
+      @if (legend()) { <p class="legend"><span class="dot visited"></span> visitada <span class="dot"></span> por visitar</p> }
     }
   `,
   styles: `
@@ -39,6 +39,8 @@ export interface MapStop { name: string; latitude: number; longitude: number; ar
 })
 export class RouteMapComponent {
   readonly stops = input.required<MapStop[]>();
+  /** Legenda "visitada / por visitar" (itinerários). */
+  readonly legend = input(true);
   readonly W = 360;
   readonly H = 220;
 

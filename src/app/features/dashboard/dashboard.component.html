@@ -38,6 +38,24 @@
     </div>
   </section>
 
+  <section class="todo" aria-label="Por tratar">
+    @if (auth.can('complaints.view')) {
+      <a class="todo-item" routerLink="/reclamacoes" [class.has]="openComplaints(d) > 0">
+        <app-icon name="message" [size]="17" /><span>Reclamações por tratar</span><strong class="num">{{ openComplaints(d) }}</strong>
+      </a>
+    }
+    @if (auth.can('suggestions.view')) {
+      <a class="todo-item" routerLink="/sugestoes" [class.has]="d.feedback.suggestionsPending > 0">
+        <app-icon name="lightbulb" [size]="17" /><span>Sugestões por decidir</span><strong class="num">{{ d.feedback.suggestionsPending }}</strong>
+      </a>
+    }
+    @if (auth.can('rectifications.view')) {
+      <a class="todo-item" routerLink="/retificacoes" [class.has]="d.feedback.rectificationsPending > 0">
+        <app-icon name="building" [size]="17" /><span>Retificações de edifícios por rever</span><strong class="num">{{ d.feedback.rectificationsPending }}</strong>
+      </a>
+    }
+  </section>
+
   <section class="grid">
     <article class="panel">
       <header class="panel-head">
@@ -51,9 +69,9 @@
               <li>
                 <div>
                   <strong>{{ p.driverName }}</strong>
-                  <span class="subtle">{{ p.plan.name }}, {{ p.plan.credits }} itinerário(s)</span>
+                  <span class="subtle">{{ p.package.name }}, {{ p.package.credits }} itinerário(s)</span>
                 </div>
-                <span class="money">{{ formatKz(p.plan.price) }}</span>
+                <span class="money">{{ formatKz(p.package.price) }}</span>
                 <a class="btn sm" routerLink="/compras" [queryParams]="{ ver: p.id }">{{ auth.can('purchases.validate') ? 'Validar' : 'Ver' }}</a>
               </li>
             }

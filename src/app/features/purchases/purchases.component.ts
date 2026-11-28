@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
-import { Driver, Paginated, Plan, ProofFile, Purchase, PurchaseStatus } from '../../core/models/api.models';
+import { Driver, Paginated, Package, ProofFile, Purchase, PurchaseStatus } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmService } from '../../core/services/confirm.service';
-import { DriversService, PlansService, PurchasesService } from '../../core/services/gestao.service';
+import { DriversService, PackagesService, PurchasesService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
 import { PURCHASE_STATUS, formatKz } from '../../core/utils/labels';
@@ -32,7 +32,7 @@ const EVENT_LABEL: Record<string, string> = {
 export class PurchasesComponent implements OnInit {
   private readonly purchases = inject(PurchasesService);
   private readonly driversS = inject(DriversService);
-  private readonly plansS = inject(PlansService);
+  private readonly packagesS = inject(PackagesService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly router = inject(Router);
@@ -64,9 +64,9 @@ export class PurchasesComponent implements OnInit {
 
   protected readonly creating = signal(false);
   protected readonly drivers = signal<Driver[]>([]);
-  protected readonly plans = signal<Plan[]>([]);
+  protected readonly packages = signal<Package[]>([]);
   protected readonly newDriver = signal('');
-  protected readonly newPlan = signal('');
+  protected readonly newPackage = signal('');
 
   ngOnInit() {
     if (this.motorista()) this.status.set('');
@@ -121,12 +121,12 @@ export class PurchasesComponent implements OnInit {
   async approve(p: Purchase) {
     const ok = await this.confirm.ask({
       title: 'Aprovar o comprovativo?',
-      message: `${p.driverName} recebe ${p.plan.credits} ${p.plan.credits === 1 ? 'crédito' : 'créditos'} (plano ${p.plan.name}, ${formatKz(p.plan.price)}). Confirme que o pagamento foi recebido.`,
+      message: `${p.driverName} recebe ${p.package.credits} ${p.package.credits === 1 ? 'crédito' : 'créditos'} (pacote ${p.package.name}, ${formatKz(p.package.price)}). Confirme que o pagamento foi recebido.`,
       confirmLabel: 'Aprovar e somar créditos',
     });
     if (!ok) return;
     this.busy.set(true);
-    this.purchases.approve(p.id).subscribe(this.after(`Aprovado: ${p.plan.credits} crédito(s) somados a ${p.driverName}.`));
+    this.purchases.approve(p.id).subscribe(this.after(`Aprovado: ${p.package.credits} crédito(s) somados a ${p.driverName}.`));
   }
 
   reject(p: Purchase) {
@@ -156,16 +156,16 @@ export class PurchasesComponent implements OnInit {
 
   openCreate() {
     this.newDriver.set(this.motorista() ?? '');
-    this.newPlan.set('');
+    this.newPackage.set('');
     this.creating.set(true);
     this.driversS.all().subscribe({ next: (d) => this.drivers.set(d), error: () => this.drivers.set([]) });
-    this.plansS.list({ page: 1, pageSize: 100, active: true }).subscribe({ next: (r) => this.plans.set(r.data), error: () => this.plans.set([]) });
+    this.packagesS.list({ page: 1, pageSize: 100, active: true }).subscribe({ next: (r) => this.packages.set(r.data), error: () => this.packages.set([]) });
   }
 
   create() {
-    if (!this.newDriver() || !this.newPlan()) return;
+    if (!this.newDriver() || !this.newPackage()) return;
     this.busy.set(true);
-    this.purchases.create(this.newDriver(), this.newPlan()).subscribe({
+    this.purchases.create(this.newDriver(), this.newPackage()).subscribe({
       next: ({ data }) => { this.busy.set(false); this.creating.set(false); this.toast.success('Compra registada. Anexe o comprovativo.'); this.load(); this.show(data); },
       error: (e) => { this.busy.set(false); this.toast.error(apiErrorMessage(e)); },
     });
@@ -173,5 +173,5 @@ export class PurchasesComponent implements OnInit {
 
   protected size(bytes: number) { return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`; }
   protected canAttach(p: Purchase) { return ['awaiting_proof', 'pending_validation', 'rejected'].includes(p.status) && p.proofs.length < 5; }
-  protected selectedPlan() { return this.plans().find((p) => p.id === this.newPlan()); }
+  protected selectedPackage() { return this.packages().find((p) => p.id === this.newPackage()); }
 }

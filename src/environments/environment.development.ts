@@ -7,5 +7,5 @@ export const environment = {
     authDomain: 'centralidade-1d8c2.firebaseapp.com',
     projectId: 'centralidade-1d8c2',
     appId: '1:570023257455:web:4cf8c13b89b9b9815c349a',
-  }
+  },
 };

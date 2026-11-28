@@ -1,0 +1,129 @@
+<section class="panel">
+  <div class="toolbar">
+    <div class="segmented" role="group" aria-label="Estado">
+      @for (f of filters; track f) { <button type="button" [attr.aria-pressed]="status() === f" (click)="setStatus(f)">{{ filterLabels[f] }}</button> }
+    </div>
+    <label><span class="sr-only">Categoria</span>
+      <select class="select" (change)="setCategory($any($event.target).value)">
+        <option value="">Todas as categorias</option>
+        @for (c of categoryKeys; track c) { <option [value]="c">{{ categories[c] }}</option> }
+      </select></label>
+    <label class="search"><span class="sr-only">Pesquisar</span><app-icon name="search" [size]="16" />
+      <input class="input" type="search" placeholder="Assunto, descrição ou motorista" (input)="onSearch($any($event.target).value)" /></label>
+    <span class="spacer"></span>
+    @if (auth.can('complaints.manage')) {
+      <button type="button" class="btn btn-primary" (click)="openCreate()"><app-icon name="plus" [size]="16" /> Registar reclamação</button>
+    }
+  </div>
+
+  @if (error()) {
+    <app-empty-state icon="alert" title="Não foi possível carregar as reclamações" [message]="error()!"><button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state>
+  } @else {
+    <div class="table-wrap">
+      <table class="data" [class.loading]="loading() && result()">
+        <thead><tr>
+          <th scope="col">Reclamação</th><th scope="col">Motorista</th><th scope="col">Categoria</th>
+          <th scope="col">Estado</th><th scope="col">Recebida</th><th scope="col" class="actions"><span class="sr-only">Acções</span></th>
+        </tr></thead>
+        <tbody>
+          @for (c of result()?.data ?? []; track c.id) {
+            <tr>
+              <td class="subject"><button type="button" class="link-btn" (click)="open(c)">{{ c.subject }}</button><span class="sub">{{ c.description }}</span></td>
+              <td>{{ c.driverName }}</td>
+              <td><span class="cat" [attr.data-c]="c.category">{{ categories[c.category] }}</span></td>
+              <td><span class="tone" [class]="statusMeta[c.status].tone">{{ statusMeta[c.status].label }}</span></td>
+              <td class="muted nowrap">{{ c.createdAt | date: 'dd/MM/y HH:mm' }}<span class="sub">{{ c.source === 'app' ? 'pela app' : 'por ' + c.createdByName }}</span></td>
+              <td class="actions"><button type="button" class="btn sm" (click)="open(c)">{{ c.status === 'open' || c.status === 'in_review' ? 'Tratar' : 'Ver' }}</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (result(); as r) { @if (r.meta.total === 0) {
+        <app-empty-state [icon]="status() === 'open' ? 'check' : 'message'" [title]="status() === 'open' ? 'Sem reclamações novas' : 'Nenhuma reclamação encontrada'"
+                         message="As reclamações dos motoristas (Pacotes, Itinerário ou Outra) aparecem aqui." />
+      } }
+    </div>
+    @if (result(); as r) { @if (r.meta.total > 0) { <app-pagination [meta]="r.meta" (pageChange)="goTo($event)" /> } }
+  }
+</section>
+
+@if (viewing(); as c) {
+  <app-modal [title]="c.subject" [subtitle]="c.driverName + ' · ' + categories[c.category] + ' · ' + (c.createdAt | date: 'dd/MM/y HH:mm')" size="wide" (closed)="viewing.set(null)">
+    <div class="head-line">
+      <span class="tone" [class]="statusMeta[c.status].tone">{{ statusMeta[c.status].label }}</span>
+      <span class="subtle">{{ c.source === 'app' ? 'Enviada pelo motorista na app' : 'Registada por ' + c.createdByName }}</span>
+    </div>
+    <p class="body">{{ c.description }}</p>
+    @if (c.purchaseId || c.itineraryId) {
+      <p class="refs">
+        @if (c.purchaseId) { <a routerLink="/compras" [queryParams]="{ ver: c.purchaseId }"><app-icon name="receipt" [size]="14" /> Ver a compra relacionada</a> }
+        @if (c.itineraryId) { <a routerLink="/itinerarios" [queryParams]="{ motorista: c.driverId }"><app-icon name="route" [size]="14" /> Ver os itinerários do motorista</a> }
+      </p>
+    }
+    @if (c.response && (c.status === 'resolved' || c.status === 'dismissed')) {
+      <div class="answer"><strong>Resposta enviada</strong><p>{{ c.response }}</p><span class="subtle">{{ c.respondedByName }}, {{ c.respondedAt | date: 'dd/MM/y HH:mm' }}</span></div>
+    }
+    @if (auth.can('complaints.manage') && (c.status === 'open' || c.status === 'in_review')) {
+      <div class="field" style="margin-top: 16px">
+        <label for="c-resp">Resposta ao motorista <span class="optional">(obrigatória para fechar; aparece na app)</span></label>
+        <textarea id="c-resp" class="textarea" rows="3" maxlength="2000" [value]="response()" (input)="response.set($any($event.target).value)"></textarea>
+      </div>
+    }
+    <div modal-footer class="modal-actions">
+      @if (busy()) { <app-spinner [size]="14" /> }
+      @if (auth.can('complaints.delete')) { <button type="button" class="btn btn-ghost" style="color: var(--danger); margin-right: auto" (click)="remove(c)">Eliminar</button> }
+      @if (auth.can('complaints.manage')) {
+        <button type="button" class="btn" (click)="openEdit(c)">Editar</button>
+        @if (c.status === 'open') { <button type="button" class="btn" (click)="changeStatus(c, 'in_review')" [disabled]="busy()">Pôr em análise</button> }
+        @if (c.status === 'open' || c.status === 'in_review') {
+          <button type="button" class="btn" (click)="changeStatus(c, 'dismissed')" [disabled]="busy() || !response().trim()">Sem fundamento</button>
+          <button type="button" class="btn btn-primary" (click)="changeStatus(c, 'resolved')" [disabled]="busy() || !response().trim()"><app-icon name="check" [size]="16" /> Resolver</button>
+        } @else {
+          <button type="button" class="btn" (click)="changeStatus(c, 'in_review')" [disabled]="busy()">Reabrir</button>
+        }
+      }
+    </div>
+  </app-modal>
+}
+
+@if (draft(); as d) {
+  <app-modal [title]="d.id ? 'Editar reclamação' : 'Registar reclamação'" subtitle="Ex.: reclamação recebida por telefone ou presencialmente." (closed)="draft.set(null)">
+    <div class="form-grid">
+      @if (formError()) { <div class="form-alert" role="alert"><app-icon name="alert" [size]="16" /><span>{{ formError() }}</span></div> }
+      <div class="field"><label for="d-driver">Motorista</label>
+        @if (d.id) { <input id="d-driver" class="input" [value]="driverName(d.driverId)" readonly /> }
+        @else {
+          <select id="d-driver" class="select" (change)="patch({ driverId: $any($event.target).value })">
+            <option value="">Escolher motorista</option>
+            @for (dr of drivers(); track dr.id) { <option [value]="dr.id">{{ dr.name }} ({{ dr.phone }})</option> }
+          </select>
+        }</div>
+      <div class="field"><span class="field-label" id="d-cat">Categoria</span>
+        <div class="segmented" role="group" aria-labelledby="d-cat">
+          @for (k of categoryKeys; track k) { <button type="button" [attr.aria-pressed]="d.category === k" (click)="patch({ category: k })">{{ categories[k] }}</button> }
+        </div></div>
+      @if (d.category === 'package' && d.driverId) {
+        <div class="field"><label for="d-pur">Compra relacionada <span class="optional">(opcional)</span></label>
+          <select id="d-pur" class="select" (change)="patch({ purchaseId: $any($event.target).value })">
+            <option value="">Nenhuma</option>
+            @for (p of driverPurchases(); track p.id) { <option [value]="p.id" [selected]="p.id === d.purchaseId">{{ p.package.name }} · {{ p.createdAt | date: 'dd/MM/y' }}</option> }
+          </select></div>
+      }
+      @if (d.category === 'itinerary' && d.driverId) {
+        <div class="field"><label for="d-it">Itinerário relacionado <span class="optional">(opcional)</span></label>
+          <select id="d-it" class="select" (change)="patch({ itineraryId: $any($event.target).value })">
+            <option value="">Nenhum</option>
+            @for (it of driverItineraries(); track it.id) { <option [value]="it.id" [selected]="it.id === d.itineraryId">{{ it.name }} · {{ it.createdAt | date: 'dd/MM/y' }}</option> }
+          </select></div>
+      }
+      <div class="field"><label for="d-subj">Assunto</label>
+        <input id="d-subj" class="input" maxlength="120" [value]="d.subject" (input)="patch({ subject: $any($event.target).value })" /></div>
+      <div class="field"><label for="d-desc">Descrição</label>
+        <textarea id="d-desc" class="textarea" rows="4" maxlength="2000" [value]="d.description" (input)="patch({ description: $any($event.target).value })"></textarea></div>
+    </div>
+    <div modal-footer class="modal-actions">
+      <button type="button" class="btn btn-ghost" (click)="draft.set(null)">Cancelar</button>
+      <button type="button" class="btn btn-primary" (click)="save()" [disabled]="busy()">{{ d.id ? 'Guardar' : 'Registar' }}</button>
+    </div>
+  </app-modal>
+}

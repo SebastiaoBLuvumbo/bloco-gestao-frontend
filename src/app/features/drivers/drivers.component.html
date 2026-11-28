@@ -126,7 +126,7 @@
         @if (driverPurchases(); as ps) {
           @if (ps.length) {
             <ul class="mini">@for (p of ps; track p.id) {
-              <li><span>{{ p.plan.name }} <span class="subtle money">{{ formatKz(p.plan.price) }}</span></span><span class="tone" [class]="purchaseStatus[p.status].tone">{{ purchaseStatus[p.status].label }}</span></li>
+              <li><span>{{ p.package.name }} <span class="subtle money">{{ formatKz(p.package.price) }}</span></span><span class="tone" [class]="purchaseStatus[p.status].tone">{{ purchaseStatus[p.status].label }}</span></li>
             }</ul>
           } @else { <p class="muted small-text">Sem compras.</p> }
         }

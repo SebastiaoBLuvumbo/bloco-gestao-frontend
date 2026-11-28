@@ -4,7 +4,8 @@ import { map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   BlockRef, BuildingRef, CreditTransaction, Dashboard, Driver, DriverPayload, Itinerary, ItineraryPayload,
-  ListParams, Paginated, Plan, PlanPayload, Purchase, Status,
+  ListParams, Paginated, Package, PackagePayload, Purchase, Status,
+  BuildingValues, Complaint, ComplaintPayload, ComplaintStatus, Rectification, Suggestion,
 } from '../models/api.models';
 import { toParams } from '../utils/http.utils';
 
@@ -31,13 +32,13 @@ export class DriversService {
 }
 
 @Injectable({ providedIn: 'root' })
-export class PlansService {
+export class PackagesService {
   private readonly http = inject(HttpClient);
-  list(p: ListParams) { return this.http.get<Paginated<Plan>>(`${api}/plans`, { params: toParams(p) }); }
-  create(b: PlanPayload) { return this.http.post<{ data: Plan }>(`${api}/plans`, b); }
-  update(id: string, b: PlanPayload) { return this.http.put<{ data: Plan }>(`${api}/plans/${id}`, b); }
-  setActive(id: string, active: boolean) { return this.http.patch<{ data: Plan }>(`${api}/plans/${id}/status`, { active }); }
-  remove(id: string) { return this.http.delete<void>(`${api}/plans/${id}`); }
+  list(p: ListParams) { return this.http.get<Paginated<Package>>(`${api}/packages`, { params: toParams(p) }); }
+  create(b: PackagePayload) { return this.http.post<{ data: Package }>(`${api}/packages`, b); }
+  update(id: string, b: PackagePayload) { return this.http.put<{ data: Package }>(`${api}/packages/${id}`, b); }
+  setActive(id: string, active: boolean) { return this.http.patch<{ data: Package }>(`${api}/packages/${id}/status`, { active }); }
+  remove(id: string) { return this.http.delete<void>(`${api}/packages/${id}`); }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -45,7 +46,7 @@ export class PurchasesService {
   private readonly http = inject(HttpClient);
   list(p: ListParams) { return this.http.get<Paginated<Purchase>>(`${api}/purchases`, { params: toParams(p) }); }
   get(id: string) { return this.http.get<{ data: Purchase }>(`${api}/purchases/${id}`); }
-  create(driverId: string, planId: string) { return this.http.post<{ data: Purchase }>(`${api}/purchases`, { driverId, planId }); }
+  create(driverId: string, packageId: string) { return this.http.post<{ data: Purchase }>(`${api}/purchases`, { driverId, packageId }); }
   uploadProof(id: string, file: File) {
     const form = new FormData();
     form.append('file', file, file.name);
@@ -73,4 +74,32 @@ export class SurveyDataService {
   private readonly http = inject(HttpClient);
   blocks() { return this.http.get<{ data: BlockRef[] }>(`${api}/blocks`).pipe(map((r) => r.data)); }
   buildings(p: ListParams) { return this.http.get<Paginated<BuildingRef>>(`${api}/buildings`, { params: toParams(p) }); }
+}
+
+@Injectable({ providedIn: 'root' })
+export class ComplaintsService {
+  private readonly http = inject(HttpClient);
+  list(p: ListParams) { return this.http.get<Paginated<Complaint>>(`${api}/complaints`, { params: toParams(p) }); }
+  get(id: string) { return this.http.get<{ data: Complaint }>(`${api}/complaints/${id}`); }
+  create(b: ComplaintPayload) { return this.http.post<{ data: Complaint }>(`${api}/complaints`, b); }
+  update(id: string, b: ComplaintPayload) { return this.http.put<{ data: Complaint }>(`${api}/complaints/${id}`, b); }
+  setStatus(id: string, status: ComplaintStatus, response: string | null) { return this.http.patch<{ data: Complaint }>(`${api}/complaints/${id}/status`, { status, response }); }
+  remove(id: string) { return this.http.delete<void>(`${api}/complaints/${id}`); }
+}
+
+@Injectable({ providedIn: 'root' })
+export class SuggestionsService {
+  private readonly http = inject(HttpClient);
+  list(p: ListParams) { return this.http.get<Paginated<Suggestion>>(`${api}/suggestions`, { params: toParams(p) }); }
+  approve(id: string, response: string | null) { return this.http.post<{ data: Suggestion }>(`${api}/suggestions/${id}/approve`, { response }); }
+  reject(id: string, reason: string) { return this.http.post<{ data: Suggestion }>(`${api}/suggestions/${id}/reject`, { reason }); }
+}
+
+@Injectable({ providedIn: 'root' })
+export class RectificationsService {
+  private readonly http = inject(HttpClient);
+  list(p: ListParams) { return this.http.get<Paginated<Rectification>>(`${api}/rectifications`, { params: toParams(p) }); }
+  get(id: string) { return this.http.get<{ data: Rectification }>(`${api}/rectifications/${id}`); }
+  approve(id: string, values: Partial<BuildingValues>) { return this.http.post<{ data: Rectification }>(`${api}/rectifications/${id}/approve`, values); }
+  reject(id: string, reason: string) { return this.http.post<{ data: Rectification }>(`${api}/rectifications/${id}/reject`, { reason }); }
 }

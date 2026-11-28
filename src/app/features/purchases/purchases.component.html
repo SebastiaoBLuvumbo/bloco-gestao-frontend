@@ -8,7 +8,7 @@
     <label class="search">
       <span class="sr-only">Pesquisar compras</span>
       <app-icon name="search" [size]="16" />
-      <input class="input" type="search" placeholder="Motorista, telefone ou plano" (input)="onSearch($any($event.target).value)" />
+      <input class="input" type="search" placeholder="Motorista, telefone ou pacote" (input)="onSearch($any($event.target).value)" />
     </label>
     @if (motorista()) { <button type="button" class="btn btn-ghost" (click)="clearDriverFilter()"><app-icon name="x" [size]="14" /> Só este motorista</button> }
     <span class="spacer"></span>
@@ -23,7 +23,7 @@
     <div class="table-wrap">
       <table class="data" [class.loading]="loading() && result()">
         <thead><tr>
-          <th scope="col">Motorista</th><th scope="col">Plano</th><th scope="col" class="right">Valor</th>
+          <th scope="col">Motorista</th><th scope="col">Pacote</th><th scope="col" class="right">Valor</th>
           <th scope="col" class="right">Créditos</th><th scope="col">Comprovativos</th><th scope="col">Estado</th><th scope="col">Data</th>
           <th scope="col" class="actions"><span class="sr-only">Acções</span></th>
         </tr></thead>
@@ -31,9 +31,9 @@
           @for (p of result()?.data ?? []; track p.id) {
             <tr [class.highlight]="p.status === 'pending_validation'">
               <td><strong class="name">{{ p.driverName }}</strong><span class="sub">{{ p.source === 'app' ? 'pela app' : 'no backoffice' }}</span></td>
-              <td>{{ p.plan.name }}</td>
-              <td class="right money">{{ formatKz(p.plan.price) }}</td>
-              <td class="right num">{{ p.plan.credits }}</td>
+              <td>{{ p.package.name }}</td>
+              <td class="right money">{{ formatKz(p.package.price) }}</td>
+              <td class="right num">{{ p.package.credits }}</td>
               <td>@if (p.proofs.length) { <span class="files"><app-icon name="file" [size]="15" /> {{ p.proofs.length }}</span> } @else { <span class="subtle">—</span> }</td>
               <td><span class="tone" [class]="statusMeta[p.status].tone">{{ statusMeta[p.status].label }}</span></td>
               <td class="muted nowrap">{{ p.createdAt | date: 'dd/MM/y HH:mm' }}</td>
@@ -49,7 +49,7 @@
       @if (result(); as r) { @if (r.meta.total === 0) {
         <app-empty-state [icon]="status() === 'pending_validation' ? 'check' : 'receipt'"
                          [title]="status() === 'pending_validation' ? 'Nada por validar' : 'Nenhuma compra encontrada'"
-                         message="Os motoristas compram planos na app e anexam o comprovativo; também podem ser registadas aqui." />
+                         message="Os motoristas compram pacotes na app e anexam o comprovativo; também podem ser registadas aqui." />
       } }
     </div>
     @if (result(); as r) { @if (r.meta.total > 0) { <app-pagination [meta]="r.meta" (pageChange)="goTo($event)" /> } }
@@ -57,7 +57,7 @@
 </section>
 
 @if (viewing(); as p) {
-  <app-modal [title]="'Compra de ' + p.driverName" [subtitle]="p.plan.name + ', ' + p.plan.credits + ' itinerário(s), ' + formatKz(p.plan.price)" size="wide" (closed)="close()">
+  <app-modal [title]="'Compra de ' + p.driverName" [subtitle]="p.package.name + ', ' + p.package.credits + ' itinerário(s), ' + formatKz(p.package.price)" size="wide" (closed)="close()">
     <div class="head-line">
       <span class="tone" [class]="statusMeta[p.status].tone">{{ statusMeta[p.status].label }}</span>
       @if (p.reviewedByName) { <span class="subtle">{{ p.status === 'approved' ? 'Aprovada' : 'Rejeitada' }} por {{ p.reviewedByName }} em {{ p.reviewedAt | date: "d 'de' MMM, HH:mm" }}</span> }
@@ -112,7 +112,7 @@
       <div class="field reject">
         <label for="reason">Motivo da rejeição (o motorista vê-o na app)</label>
         <textarea id="reason" class="textarea" rows="2" maxlength="300" [value]="reason()" (input)="reason.set($any($event.target).value)"
-                  placeholder="Ex.: o valor transferido não corresponde ao plano"></textarea>
+                  placeholder="Ex.: o valor transferido não corresponde ao pacote"></textarea>
       </div>
     }
 
@@ -146,16 +146,16 @@
           <option value="" [selected]="!newDriver()">Escolher motorista</option>
           @for (d of drivers(); track d.id) { <option [value]="d.id" [selected]="d.id === newDriver()">{{ d.name }} ({{ d.phone }})</option> }
         </select></div>
-      <div class="field"><label for="n-plan">Plano</label>
-        <select id="n-plan" class="select" (change)="newPlan.set($any($event.target).value)">
-          <option value="">Escolher plano</option>
-          @for (pl of plans(); track pl.id) { <option [value]="pl.id">{{ pl.name }}: {{ pl.credits }} itinerários, {{ formatKz(pl.price) }}</option> }
+      <div class="field"><label for="n-pkg">Pacote</label>
+        <select id="n-pkg" class="select" (change)="newPackage.set($any($event.target).value)">
+          <option value="">Escolher pacote</option>
+          @for (pk of packages(); track pk.id) { <option [value]="pk.id">{{ pk.name }}: {{ pk.credits }} itinerários, {{ formatKz(pk.price) }}</option> }
         </select></div>
-      @if (selectedPlan(); as pl) { <p class="hint">Depois de validado o comprovativo, o motorista recebe {{ pl.credits }} créditos.</p> }
+      @if (selectedPackage(); as pk) { <p class="hint">Depois de validado o comprovativo, o motorista recebe {{ pk.credits }} créditos.</p> }
     </div>
     <div modal-footer class="modal-actions">
       <button type="button" class="btn btn-ghost" (click)="creating.set(false)">Cancelar</button>
-      <button type="button" class="btn btn-primary" (click)="create()" [disabled]="busy() || !newDriver() || !newPlan()">Registar compra</button>
+      <button type="button" class="btn btn-primary" (click)="create()" [disabled]="busy() || !newDriver() || !newPackage()">Registar compra</button>
     </div>
   </app-modal>
 }

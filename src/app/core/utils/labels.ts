@@ -1,4 +1,4 @@
-import { GestaoRole, ItineraryStatus, PurchaseStatus } from '../models/api.models';
+import { ComplaintCategory, ComplaintStatus, GestaoRole, ItineraryStatus, PurchaseStatus, ReviewStatus } from '../models/api.models';
 
 export const ROLE_LABELS: Record<GestaoRole, string> = { admin: 'Administrador', operator: 'Operador' };
 export const roleLabel = (r: GestaoRole | null | undefined) => (r ? ROLE_LABELS[r] : '—');
@@ -19,7 +19,7 @@ export const ITINERARY_STATUS: Record<ItineraryStatus, { label: string; tone: 'i
 };
 
 export const CREDIT_REASON: Record<string, string> = {
-  purchase: 'Compra de plano', itinerary: 'Itinerário', refund: 'Devolução', adjustment: 'Ajuste manual',
+  purchase: 'Compra de pacote', itinerary: 'Itinerário', refund: 'Devolução', adjustment: 'Ajuste manual',
 };
 
 /** "2 500,00 Kz" */
@@ -28,3 +28,23 @@ export const formatKz = (v: number) => `${new Intl.NumberFormat('pt-AO', { minim
 export const mapsLink = (lat: number, lon: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
 export const routeLink = (stops: { latitude: number; longitude: number }[]) =>
   'https://www.google.com/maps/dir/' + stops.map((s) => `${s.latitude},${s.longitude}`).join('/');
+
+export const COMPLAINT_CATEGORY: Record<ComplaintCategory, string> = { package: 'Pacotes', itinerary: 'Itinerário', other: 'Outra' };
+export const COMPLAINT_STATUS: Record<ComplaintStatus, { label: string; tone: 'warn' | 'info' | 'ok' | 'muted' }> = {
+  open: { label: 'Nova', tone: 'warn' },
+  in_review: { label: 'Em análise', tone: 'info' },
+  resolved: { label: 'Resolvida', tone: 'ok' },
+  dismissed: { label: 'Sem fundamento', tone: 'muted' },
+};
+export const REVIEW_STATUS: Record<ReviewStatus, { label: string; tone: 'warn' | 'ok' | 'bad' }> = {
+  pending: { label: 'Pendente', tone: 'warn' },
+  approved: { label: 'Aprovada', tone: 'ok' },
+  rejected: { label: 'Rejeitada', tone: 'bad' },
+};
+
+/** Distância em metros entre duas coordenadas (fórmula de Haversine). */
+export function distanceMeters(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
+  const R = 6371000, r = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(r(b.latitude - a.latitude) / 2) ** 2 + Math.cos(r(a.latitude)) * Math.cos(r(b.latitude)) * Math.sin(r(b.longitude - a.longitude) / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+}

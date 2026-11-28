@@ -135,7 +135,7 @@ export class DriversComponent implements OnInit {
   async toggleStatus(d: Driver) {
     const next: Status = d.status === 'active' ? 'inactive' : 'active';
     if (next === 'inactive') {
-      const ok = await this.confirm.ask({ title: `Desactivar ${d.name}?`, message: 'O motorista deixa de poder usar a app (comprar planos e fazer itinerários) até ser activado.', confirmLabel: 'Desactivar' });
+      const ok = await this.confirm.ask({ title: `Desactivar ${d.name}?`, message: 'O motorista deixa de poder usar a app (comprar pacotes e fazer itinerários) até ser activado.', confirmLabel: 'Desactivar' });
       if (!ok) return;
     }
     this.drivers.setStatus(d.id, next).subscribe({

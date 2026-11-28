@@ -9,9 +9,12 @@ export type GestaoRole = 'admin' | 'operator';
 export type Permission =
   | 'dashboard.view' | 'activities.view' | 'buildings.view'
   | 'drivers.view' | 'drivers.manage' | 'credits.adjust'
-  | 'plans.view' | 'plans.manage'
+  | 'packages.view' | 'packages.manage'
   | 'purchases.view' | 'purchases.create' | 'purchases.validate'
-  | 'itineraries.view' | 'itineraries.manage';
+  | 'itineraries.view' | 'itineraries.manage'
+  | 'complaints.view' | 'complaints.manage' | 'complaints.delete'
+  | 'suggestions.view' | 'suggestions.review'
+  | 'rectifications.view' | 'rectifications.review';
 
 /** Membro da equipa com sessão iniciada (a API envia as permissões do papel). */
 export interface Admin {
@@ -49,8 +52,8 @@ export interface CreditTransaction {
   createdAt: string;
 }
 
-// ---------- Planos ----------
-export interface Plan {
+// ---------- Pacotes ----------
+export interface Package {
   id: string;
   name: string;
   description: string | null;
@@ -61,7 +64,7 @@ export interface Plan {
   createdAt: string;
   updatedAt: string;
 }
-export interface PlanPayload { name: string; description: string | null; credits: number; price: number; active: boolean }
+export interface PackagePayload { name: string; description: string | null; credits: number; price: number; active: boolean }
 
 // ---------- Compras ----------
 export type PurchaseStatus = 'awaiting_proof' | 'pending_validation' | 'approved' | 'rejected' | 'cancelled';
@@ -78,8 +81,8 @@ export interface Purchase {
   id: string;
   driverId: string;
   driverName: string;
-  planId: string;
-  plan: { name: string; credits: number; price: number };
+  packageId: string;
+  package: { name: string; credits: number; price: number };
   status: PurchaseStatus;
   proofs: ProofFile[];
   rejectionReason: string | null;
@@ -136,14 +139,76 @@ export interface BlockRef { id: string; code: string; name: string }
 // ---------- Dashboard e actividades ----------
 export interface Dashboard {
   drivers: { total: number; active: number; withCredits: number; creditsAvailable: number };
-  plans: { active: number };
+  packages: { active: number };
   purchases: { awaitingProof: number; pendingValidation: number; approved: number; revenue: number; creditsSold: number; approvedThisMonth: number };
   itineraries: Record<ItineraryStatus, number>;
   pendingValidation: Purchase[];
   recentItineraries: Itinerary[];
+  feedback: { complaints: Record<ComplaintStatus, number>; suggestionsPending: number; rectificationsPending: number };
 }
 
-export type ActivityEntity = 'driver' | 'plan' | 'purchase' | 'itinerary' | 'auth';
+// ---------- Reclamações, sugestões e retificações ----------
+export type ComplaintCategory = 'package' | 'itinerary' | 'other';
+export type ComplaintStatus = 'open' | 'in_review' | 'resolved' | 'dismissed';
+export interface Complaint {
+  id: string;
+  driverId: string;
+  driverName: string;
+  category: ComplaintCategory;
+  subject: string;
+  description: string;
+  purchaseId: string | null;
+  itineraryId: string | null;
+  status: ComplaintStatus;
+  response: string | null;
+  respondedByName: string | null;
+  respondedAt: string | null;
+  source: 'app' | 'backoffice';
+  createdByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface ComplaintPayload {
+  driverId?: string;
+  category: ComplaintCategory;
+  subject: string;
+  description: string;
+  purchaseId: string | null;
+  itineraryId: string | null;
+}
+
+export type ReviewStatus = 'pending' | 'approved' | 'rejected';
+export interface Suggestion {
+  id: string;
+  driverId: string;
+  driverName: string;
+  title: string;
+  description: string;
+  status: ReviewStatus;
+  response: string | null;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface BuildingValues { latitude: number | null; longitude: number | null; floors: number | null }
+export interface Rectification {
+  id: string;
+  driverId: string;
+  driverName: string;
+  buildingId: string;
+  building: BuildingValues & { name: string; blockCode: string };
+  proposed: BuildingValues;
+  comment: string;
+  status: ReviewStatus;
+  applied: BuildingValues | null;
+  rejectionReason: string | null;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export type ActivityEntity = 'driver' | 'package' | 'purchase' | 'itinerary' | 'complaint' | 'suggestion' | 'rectification' | 'auth';
 export interface Activity {
   id: string;
   actorName: string;

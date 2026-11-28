@@ -15,12 +15,15 @@ const TYPES: { value: '' | ActivityEntity; label: string }[] = [
   { value: 'purchase', label: 'Compras' },
   { value: 'itinerary', label: 'Itinerários' },
   { value: 'driver', label: 'Motoristas' },
-  { value: 'plan', label: 'Planos' },
+  { value: 'package', label: 'Pacotes' },
+  { value: 'complaint', label: 'Reclamações' },
+  { value: 'suggestion', label: 'Sugestões' },
+  { value: 'rectification', label: 'Retificações' },
   { value: 'auth', label: 'Sessões' },
 ];
 
 const TYPE_ICON: Record<ActivityEntity, IconName> = {
-  purchase: 'receipt', itinerary: 'route', driver: 'car', plan: 'tag', auth: 'logout',
+  purchase: 'receipt', itinerary: 'route', driver: 'car', package: 'package', complaint: 'alert', suggestion: 'lightbulb', rectification: 'building', auth: 'logout',
 };
 
 @Component({

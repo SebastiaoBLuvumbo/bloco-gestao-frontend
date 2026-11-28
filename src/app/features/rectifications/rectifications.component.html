@@ -1,0 +1,101 @@
+<section class="panel">
+  <div class="toolbar">
+    <div class="segmented" role="group" aria-label="Estado">
+      @for (f of filters; track f) { <button type="button" [attr.aria-pressed]="status() === f" (click)="setStatus(f)">{{ f ? labels[f] : 'Todas' }}</button> }
+    </div>
+    <p class="hint">Correcções aos edifícios do levantamento sugeridas pelos motoristas. Aprovar aplica coordenadas e pisos aos dados oficiais.</p>
+  </div>
+  @if (error()) {
+    <app-empty-state icon="alert" title="Não foi possível carregar as retificações" [message]="error()!"><button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state>
+  } @else {
+    <div class="table-wrap">
+      <table class="data" [class.loading]="loading() && result()">
+        <thead><tr>
+          <th scope="col">Edifício</th><th scope="col">Proposta</th><th scope="col">Motorista</th>
+          <th scope="col">Estado</th><th scope="col">Recebida</th><th scope="col" class="actions"><span class="sr-only">Acções</span></th>
+        </tr></thead>
+        <tbody>
+          @for (r of result()?.data ?? []; track r.id) {
+            <tr>
+              <td><strong class="name">{{ r.building.name }}</strong><span class="sub">Bloco {{ r.building.blockCode }}</span></td>
+              <td>{{ summary(r) }}<span class="sub comment">“{{ r.comment }}”</span></td>
+              <td>{{ r.driverName }}</td>
+              <td><span class="tone" [class]="meta[r.status].tone">{{ meta[r.status].label }}</span></td>
+              <td class="muted nowrap">{{ r.createdAt | date: 'dd/MM/y HH:mm' }}</td>
+              <td class="actions"><button type="button" class="btn sm" [class.btn-primary]="r.status === 'pending' && auth.can('rectifications.review')" (click)="open(r)">
+                {{ r.status === 'pending' && auth.can('rectifications.review') ? 'Rever' : 'Ver' }}</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (result(); as r) { @if (r.meta.total === 0) {
+        <app-empty-state [icon]="status() === 'pending' ? 'check' : 'building'" [title]="status() === 'pending' ? 'Nenhuma retificação por rever' : 'Nenhuma retificação'"
+                         message="Quando um motorista encontra um edifício mal localizado ou com pisos errados, a sugestão aparece aqui." />
+      } }
+    </div>
+    @if (result(); as r) { @if (r.meta.total > 0) { <app-pagination [meta]="r.meta" (pageChange)="goTo($event)" /> } }
+  }
+</section>
+
+@if (viewing(); as r) {
+  <app-modal [title]="'Edifício ' + r.building.name" [subtitle]="'Bloco ' + r.building.blockCode + ' · sugerido por ' + r.driverName + ' em ' + (r.createdAt | date: 'dd/MM/y HH:mm')" size="wide" (closed)="viewing.set(null)">
+    <div class="head-line">
+      <span class="tone" [class]="meta[r.status].tone">{{ meta[r.status].label }}</span>
+      @if (r.reviewedByName) { <span class="subtle">por {{ r.reviewedByName }} em {{ r.reviewedAt | date: "d 'de' MMM, HH:mm" }}</span> }
+    </div>
+    <p class="comment-box"><app-icon name="message" [size]="15" /> {{ r.comment }}</p>
+    @if (r.status === 'rejected') { <div class="form-alert"><app-icon name="alert" [size]="16" /><span>Motivo: {{ r.rejectionReason }}</span></div> }
+
+    <div class="layout">
+      <section>
+        <table class="compare">
+          <thead><tr><th></th><th>Actual</th><th>{{ r.status === 'approved' ? 'Aplicado' : 'Proposto' }}</th></tr></thead>
+          <tbody>
+            <tr><th>Latitude</th><td class="num">{{ r.building.latitude ?? '—' }}</td>
+              <td>@if (r.status === 'pending' && auth.can('rectifications.review')) { <input class="input num" [value]="lat()" (input)="lat.set($any($event.target).value)" aria-label="Latitude a aplicar" /> } @else { <span class="num">{{ (r.applied ?? r.proposed).latitude ?? '—' }}</span> }</td></tr>
+            <tr><th>Longitude</th><td class="num">{{ r.building.longitude ?? '—' }}</td>
+              <td>@if (r.status === 'pending' && auth.can('rectifications.review')) { <input class="input num" [value]="lon()" (input)="lon.set($any($event.target).value)" aria-label="Longitude a aplicar" /> } @else { <span class="num">{{ (r.applied ?? r.proposed).longitude ?? '—' }}</span> }</td></tr>
+            <tr><th>Pisos</th><td class="num">{{ r.building.floors ?? '—' }}</td>
+              <td>@if (r.status === 'pending' && auth.can('rectifications.review')) { <input class="input num" type="number" min="0" max="200" [value]="floors()" (input)="floors.set($any($event.target).value)" aria-label="Pisos a aplicar" /> } @else { <span class="num">{{ (r.applied ?? r.proposed).floors ?? '—' }}</span> }</td></tr>
+          </tbody>
+        </table>
+        @if (r.status === 'pending' && auth.can('rectifications.review')) { <p class="hint">Pode ajustar os valores antes de aprovar. Campos vazios não são alterados.</p> }
+        <p class="links">
+          @if (r.building.latitude != null) { <a [href]="mapsLink(r.building.latitude, r.building.longitude!)" target="_blank" rel="noopener"><app-icon name="external" [size]="13" /> Actual no mapa</a> }
+          @if (r.proposed.latitude != null) { <a [href]="mapsLink(r.proposed.latitude, r.proposed.longitude!)" target="_blank" rel="noopener"><app-icon name="external" [size]="13" /> Proposta no mapa</a> }
+        </p>
+      </section>
+      <section>
+        @if (mapStops().length === 2) {
+          <app-route-map [stops]="mapStops()" [legend]="false" />
+          <p class="hint">1 = posição actual, 2 = posição proposta@if (shift(r) !== null) {, a {{ shift(r) | number }} m de distância}.</p>
+        } @else if (r.proposed.latitude != null) {
+          <p class="muted small">O edifício ainda não tinha coordenadas; a proposta passa a ser a sua localização.</p>
+        } @else {
+          <p class="muted small">Esta retificação só altera o número de pisos.</p>
+        }
+      </section>
+    </div>
+
+    @if (rejecting()) {
+      <div class="field" style="margin-top: 14px">
+        <label for="r-reason">Motivo da rejeição (o motorista vê-o na app)</label>
+        <textarea id="r-reason" class="textarea" rows="2" maxlength="1000" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
+      </div>
+    }
+    <div modal-footer class="modal-actions">
+      @if (busy()) { <app-spinner [size]="14" /> }
+      @if (r.status === 'pending') {
+        @if (auth.can('rectifications.review')) {
+          @if (rejecting()) {
+            <button type="button" class="btn btn-ghost" (click)="rejecting.set(false)">Voltar</button>
+            <button type="button" class="btn btn-danger" (click)="reject(r)" [disabled]="busy() || reason().trim().length < 3">Rejeitar retificação</button>
+          } @else {
+            <button type="button" class="btn" (click)="rejecting.set(true)" [disabled]="busy()">Rejeitar</button>
+            <button type="button" class="btn btn-primary" (click)="approve(r)" [disabled]="busy()"><app-icon name="check" [size]="16" /> Aprovar e aplicar</button>
+          }
+        } @else { <span class="footer-hint">A decisão é de um Administrador.</span> }
+      }
+    </div>
+  </app-modal>
+}

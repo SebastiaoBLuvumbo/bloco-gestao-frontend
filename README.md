@@ -1,7 +1,7 @@
 # BLOCO Gestão — Frontend
 
 Backoffice da Gestão da aplicação (Angular). Páginas: Dashboard, Motoristas, Itinerários,
-Compras e comprovativos, Planos, Actividades, Definições.
+Compras e comprovativos, Pacotes, Reclamações, Sugestões, Retificações de edifícios, Actividades, Definições.
 
 ```bash
 npm install

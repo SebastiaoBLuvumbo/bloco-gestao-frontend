@@ -41,5 +41,7 @@ export class DashboardComponent implements OnInit {
     });
   }
 
+  protected openComplaints(d: Dashboard) { return d.feedback.complaints.open + d.feedback.complaints.in_review; }
+
   protected share(n: number) { return this.itTotal() ? (n / this.itTotal()) * 100 : 0; }
 }

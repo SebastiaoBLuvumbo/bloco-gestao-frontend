@@ -1,31 +1,32 @@
 <div class="toolbar-row">
-  <p class="muted">Cada plano dá um número de itinerários (créditos). Só os planos activos aparecem na app.</p>
-  @if (auth.can('plans.manage')) {
-    <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo plano</button>
+  <p class="muted">Pacotes de itinerários que os motoristas compram na app. Só os pacotes activos aparecem para compra.</p>
+  @if (auth.can('packages.manage')) {
+    <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo pacote</button>
   }
 </div>
 
 @if (error()) {
-  <div class="panel"><app-empty-state icon="alert" title="Não foi possível carregar os planos" [message]="error()!">
+  <div class="panel"><app-empty-state icon="alert" title="Não foi possível carregar os pacotes" [message]="error()!">
     <button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state></div>
-} @else if (list(); as plans) {
-  @if (plans.length) {
+} @else if (list(); as packages) {
+  @if (packages.length) {
     <div class="cards">
-      @for (p of plans; track p.id) {
-        <article class="plan" [class.off]="!p.active">
-          <header>
-            <h3>{{ p.name }}</h3>
-            <span class="tone" [class.ok]="p.active">{{ p.active ? 'Activo' : 'Desactivado' }}</span>
-          </header>
+      @for (p of packages; track p.id) {
+        <article class="pkg" [class.off]="!p.active">
+          <div class="band">
+            <span class="box"><app-icon name="package" [size]="20" /></span>
+            <span class="tone" [class.ok]="p.active">{{ p.active ? 'À venda' : 'Desactivado' }}</span>
+          </div>
+          <h3>{{ p.name }}</h3>
+          <div class="qty"><strong class="num">{{ p.credits }}</strong><span>{{ p.credits === 1 ? 'itinerário' : 'itinerários' }}</span></div>
           <div class="price money">{{ formatKz(p.price) }}</div>
-          <div class="credits"><strong class="num">{{ p.credits }}</strong> {{ p.credits === 1 ? 'itinerário' : 'itinerários' }}
-            <span class="subtle">({{ formatKz(pricePerCredit(p)) }} cada)</span></div>
+          <div class="unit subtle">{{ formatKz(pricePerCredit(p)) }} por itinerário</div>
           @if (p.description) { <p class="desc">{{ p.description }}</p> }
           <footer>
-            <span class="subtle">{{ p.purchaseCount }} {{ p.purchaseCount === 1 ? 'compra' : 'compras' }}</span>
-            @if (auth.can('plans.manage')) {
+            <span class="subtle">{{ p.purchaseCount }} {{ p.purchaseCount === 1 ? 'venda' : 'vendas' }}</span>
+            @if (auth.can('packages.manage')) {
               <span class="actions">
-                <button type="button" class="btn sm" (click)="toggle(p)">{{ p.active ? 'Desactivar' : 'Activar' }}</button>
+                <button type="button" class="btn sm" (click)="toggle(p)">{{ p.active ? 'Retirar da venda' : 'Pôr à venda' }}</button>
                 <button type="button" class="icon-btn" (click)="open(p)" [attr.aria-label]="'Editar ' + p.name"><app-icon name="edit" [size]="16" /></button>
                 <button type="button" class="icon-btn danger" (click)="remove(p)" [attr.aria-label]="'Eliminar ' + p.name"><app-icon name="trash" [size]="16" /></button>
               </span>
@@ -35,8 +36,8 @@
       }
     </div>
   } @else {
-    <div class="panel"><app-empty-state icon="tag" title="Ainda não há planos" message="Crie os pacotes de itinerários que os motoristas vão comprar na app.">
-      @if (auth.can('plans.manage')) { <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo plano</button> }
+    <div class="panel"><app-empty-state icon="package" title="Ainda não há pacotes" message="Crie os pacotes de itinerários que os motoristas vão comprar na app.">
+      @if (auth.can('packages.manage')) { <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo pacote</button> }
     </app-empty-state></div>
   }
 } @else {
@@ -44,12 +45,12 @@
 }
 
 @if (editing() !== undefined) {
-  <app-modal [title]="editing() ? 'Editar plano' : 'Novo plano'" subtitle="As compras já feitas mantêm o preço e os créditos da altura." (closed)="editing.set(undefined)">
-    <form id="plan-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <app-modal [title]="editing() ? 'Editar pacote' : 'Novo pacote'" subtitle="As compras já feitas mantêm o preço e os créditos da altura." (closed)="editing.set(undefined)">
+    <form id="pkg-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
       @if (formError()) { <div class="form-alert" role="alert"><app-icon name="alert" [size]="16" /><span>{{ formError() }}</span></div> }
       <div class="field">
         <label for="p-name">Nome</label>
-        <input id="p-name" class="input" formControlName="name" placeholder="Ex.: Mensal 30" [class.invalid]="fieldError(form.controls.name)" />
+        <input id="p-name" class="input" formControlName="name" placeholder="Ex.: Pacote 30 itinerários" [class.invalid]="fieldError(form.controls.name)" />
         @if (fieldError(form.controls.name); as m) { <span class="field-error">{{ m }}</span> }
       </div>
       <div class="form-row">
@@ -68,11 +69,11 @@
         <label for="p-desc">Descrição <span class="optional">(opcional, aparece na app)</span></label>
         <textarea id="p-desc" class="textarea" rows="2" formControlName="description"></textarea>
       </div>
-      <label class="check"><input type="checkbox" formControlName="active" /> Activo (visível na app para compra)</label>
+      <label class="check"><input type="checkbox" formControlName="active" /> À venda (visível na app)</label>
     </form>
     <div modal-footer class="modal-actions">
       <button type="button" class="btn btn-ghost" (click)="editing.set(undefined)">Cancelar</button>
-      <button type="submit" form="plan-form" class="btn btn-primary" [disabled]="saving()">@if (saving()) { <app-spinner [size]="14" /> } {{ editing() ? 'Guardar' : 'Criar plano' }}</button>
+      <button type="submit" form="pkg-form" class="btn btn-primary" [disabled]="saving()">@if (saving()) { <app-spinner [size]="14" /> } {{ editing() ? 'Guardar' : 'Criar pacote' }}</button>
     </div>
   </app-modal>
 }
