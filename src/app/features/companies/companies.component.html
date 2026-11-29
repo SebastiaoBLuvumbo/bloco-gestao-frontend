@@ -1,0 +1,144 @@
+<section class="panel">
+  <div class="toolbar">
+    <div class="segmented" role="group" aria-label="Estado da conta">
+      <button type="button" [attr.aria-pressed]="status() === ''" (click)="setStatus('')">Todas</button>
+      @for (s of statuses; track s) { <button type="button" [attr.aria-pressed]="status() === s" (click)="setStatus(s)">{{ statusMeta[s].label }}s</button> }
+    </div>
+    <select class="select" aria-label="Tipo de empresa" (change)="setType($any($event.target).value)">
+      <option value="">Todos os tipos</option>
+      @for (t of types; track t) { <option [value]="t">{{ typeLabels[t] }}</option> }
+    </select>
+    <label class="search"><span class="sr-only">Pesquisar empresas</span><app-icon name="search" [size]="16" />
+      <input class="input" type="search" placeholder="Nome, NIF, telefone ou morada" (input)="onSearch($any($event.target).value)" /></label>
+    <span class="spacer"></span>
+    <p class="hint">As empresas registam-se na app; aqui aprova-se, edita-se e elimina-se.</p>
+  </div>
+
+  @if (error()) {
+    <app-empty-state icon="alert" title="Não foi possível carregar as empresas" [message]="error()!"><button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state>
+  } @else {
+    <div class="table-wrap">
+      <table class="data" [class.loading]="loading() && result()">
+        <thead><tr>
+          <th scope="col">Empresa</th><th scope="col">NIF</th><th scope="col">Telefone</th><th scope="col">Tipo</th>
+          <th scope="col">Colaboradores</th><th scope="col" class="right">Créditos</th><th scope="col">Conta</th>
+          <th scope="col" class="actions"><span class="sr-only">Acções</span></th>
+        </tr></thead>
+        <tbody>
+          @for (c of result()?.data ?? []; track c.id) {
+            <tr [class.highlight]="c.accountStatus === 'pending'">
+              <td><button type="button" class="link-btn" (click)="open(c)">{{ c.name }}</button><span class="sub">{{ c.address }}</span></td>
+              <td class="num nowrap">{{ c.nif }}</td>
+              <td class="num nowrap">{{ c.phone }}</td>
+              <td><span class="ctype" [attr.data-t]="c.type">{{ typeLabels[c.type] }}</span></td>
+              <td class="nowrap">{{ c.collaborators.accepted }} aceite(s)@if (c.collaborators.pending) { <span class="tone warn small">{{ c.collaborators.pending }} pendente(s)</span> }</td>
+              <td class="right"><span class="credits-pill" [class.zero]="!c.credits">{{ c.credits }}</span></td>
+              <td><span class="tone" [class]="statusMeta[c.accountStatus].tone">{{ statusMeta[c.accountStatus].label }}</span></td>
+              <td class="actions">
+                <button type="button" class="icon-btn" (click)="open(c)" [attr.aria-label]="'Ver ' + c.name"><app-icon name="eye" [size]="17" /></button>
+                @if (auth.can('companies.manage')) { <button type="button" class="icon-btn" (click)="edit(c)" [attr.aria-label]="'Editar ' + c.name"><app-icon name="edit" [size]="16" /></button> }
+                @if (auth.can('companies.delete')) { <button type="button" class="icon-btn danger" (click)="remove(c)" [attr.aria-label]="'Eliminar ' + c.name"><app-icon name="trash" [size]="16" /></button> }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (result(); as r) { @if (r.meta.total === 0) {
+        <app-empty-state icon="building" title="Nenhuma empresa" message="As empresas de transporte e de entrega registam-se na app; aparecem aqui para aprovação." />
+      } }
+    </div>
+    @if (result(); as r) { @if (r.meta.total > 0) { <app-pagination [meta]="r.meta" (pageChange)="goTo($event)" /> } }
+  }
+</section>
+
+@if (viewing(); as c) {
+  <app-modal [title]="c.name" [subtitle]="typeLabels[c.type] + ' · NIF ' + c.nif + ' · ' + c.phone" size="wide" (closed)="viewing.set(null)">
+    <div class="stats">
+      <div class="stat"><span>Conta</span><strong class="small"><span class="tone" [class]="statusMeta[c.accountStatus].tone">{{ statusMeta[c.accountStatus].label }}</span></strong></div>
+      <div class="stat"><span>Créditos do pacote</span><strong class="num">{{ c.credits }}</strong></div>
+      <div class="stat"><span>Responsável</span><strong class="small">{{ c.ownerName }}</strong></div>
+      <div class="stat"><span>Registada</span><strong class="small">{{ c.createdAt | date: 'dd/MM/y' }}</strong></div>
+    </div>
+    <p class="addr"><app-icon name="building" [size]="14" /> {{ c.address }}</p>
+    @if (c.accountStatus === 'pending') {
+      <div class="notice">Esta empresa aguarda aprovação. Enquanto não estiver activa, não compra pacotes nem paga itinerários dos colaboradores.</div>
+    }
+    <div class="cols">
+      <section>
+        <h3 class="sub">Colaboradores</h3>
+        @if (collaborators(); as list) {
+          @if (list.length) {
+            <ul class="people">
+              @for (u of list; track u.id) {
+                <li>
+                  <div><strong>{{ u.name }}</strong>@if (u.id === c.ownerUserId) { <span class="subtle">responsável</span> }
+                    <span class="sub">{{ kindLabels[u.kind] }} · {{ u.phone }}</span></div>
+                  @if (u.bondStatus) { <span class="tone" [class]="bondMeta[u.bondStatus].tone">{{ bondMeta[u.bondStatus].label }}</span> }
+                  @if (auth.can('users.manage') && u.id !== c.ownerUserId && u.bondStatus === 'pending') {
+                    <span class="decide">
+                      <button type="button" class="btn sm" (click)="decideBond(c, u, 'rejected')">Rejeitar</button>
+                      <button type="button" class="btn btn-primary sm" (click)="decideBond(c, u, 'accepted')">Aceitar</button>
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          } @else { <p class="muted small-text">Sem colaboradores.</p> }
+        } @else { <app-spinner /> }
+      </section>
+      <section>
+        <h3 class="sub">Movimentos de créditos <a routerLink="/compras">compras</a></h3>
+        @if (ledger(); as l) {
+          @if (l.length) {
+            <ul class="ledger">@for (t of l; track t.id) {
+              <li><span class="delta num" [class.neg]="t.delta < 0">{{ t.delta > 0 ? '+' : '' }}{{ t.delta }}</span>
+                <div><strong>{{ creditReason[t.reason] }}</strong><span class="subtle">{{ t.note ?? '' }} · {{ t.createdAt | date: 'dd/MM HH:mm' }}</span></div>
+                <span class="subtle num">saldo {{ t.balanceAfter }}</span></li>
+            }</ul>
+          } @else { <p class="muted small-text">Sem movimentos.</p> }
+        } @else { <app-spinner /> }
+      </section>
+    </div>
+    <div modal-footer class="modal-actions">
+      @if (busy()) { <app-spinner [size]="14" /> }
+      @if (auth.can('companies.delete')) { <button type="button" class="btn btn-ghost" style="color: var(--danger); margin-right: auto" (click)="remove(c)">Eliminar</button> }
+      @if (auth.can('companies.manage')) {
+        <button type="button" class="btn" (click)="edit(c)">Editar</button>
+        @if (c.accountStatus !== 'suspended') { <button type="button" class="btn" (click)="changeStatus(c, 'suspended')" [disabled]="busy()">Suspender</button> }
+        @if (c.accountStatus !== 'active') { <button type="button" class="btn btn-primary" (click)="changeStatus(c, 'active')" [disabled]="busy()"><app-icon name="check" [size]="16" /> {{ c.accountStatus === 'pending' ? 'Aprovar conta' : 'Reactivar' }}</button> }
+      }
+    </div>
+  </app-modal>
+}
+
+@if (editing(); as c) {
+  <app-modal title="Editar empresa" [subtitle]="c.name" (closed)="editing.set(null)">
+    <form id="company-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (formError()) { <div class="form-alert" role="alert"><app-icon name="alert" [size]="16" /><span>{{ formError() }}</span></div> }
+      <div class="field"><label for="c-name">Nome</label>
+        <input id="c-name" class="input" formControlName="name" [class.invalid]="fieldError(form.controls.name)" />
+        @if (fieldError(form.controls.name); as m) { <span class="field-error">{{ m }}</span> }</div>
+      <div class="form-row">
+        <div class="field"><label for="c-nif">NIF</label>
+          <input id="c-nif" class="input num" formControlName="nif" [class.invalid]="fieldError(form.controls.nif)" />
+          @if (fieldError(form.controls.nif); as m) { <span class="field-error">{{ m }}</span> }</div>
+        <div class="field"><label for="c-phone">Telefone</label>
+          <input id="c-phone" class="input" type="tel" formControlName="phone" [class.invalid]="fieldError(form.controls.phone)" />
+          @if (fieldError(form.controls.phone); as m) { <span class="field-error">{{ m }}</span> }</div>
+      </div>
+      <div class="field"><label for="c-addr">Endereço</label>
+        <input id="c-addr" class="input" formControlName="address" [class.invalid]="fieldError(form.controls.address)" />
+        @if (fieldError(form.controls.address); as m) { <span class="field-error">{{ m }}</span> }</div>
+      <div class="form-row">
+        <div class="field"><label for="c-type">Tipo de empresa</label>
+          <select id="c-type" class="select" formControlName="type">@for (t of types; track t) { <option [value]="t">{{ typeLabels[t] }}</option> }</select></div>
+        <div class="field"><label for="c-status">Estado da conta</label>
+          <select id="c-status" class="select" formControlName="accountStatus">@for (s of statuses; track s) { <option [value]="s">{{ statusMeta[s].label }}</option> }</select></div>
+      </div>
+    </form>
+    <div modal-footer class="modal-actions">
+      <button type="button" class="btn btn-ghost" (click)="editing.set(null)">Cancelar</button>
+      <button type="submit" form="company-form" class="btn btn-primary" [disabled]="busy()">Guardar</button>
+    </div>
+  </app-modal>
+}

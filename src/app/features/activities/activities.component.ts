@@ -14,7 +14,8 @@ const TYPES: { value: '' | ActivityEntity; label: string }[] = [
   { value: '', label: 'Todas' },
   { value: 'purchase', label: 'Compras' },
   { value: 'itinerary', label: 'Itinerários' },
-  { value: 'driver', label: 'Motoristas' },
+  { value: 'user', label: 'Utilizadores' },
+  { value: 'company', label: 'Empresas' },
   { value: 'package', label: 'Pacotes' },
   { value: 'complaint', label: 'Reclamações' },
   { value: 'suggestion', label: 'Sugestões' },
@@ -23,7 +24,7 @@ const TYPES: { value: '' | ActivityEntity; label: string }[] = [
 ];
 
 const TYPE_ICON: Record<ActivityEntity, IconName> = {
-  purchase: 'receipt', itinerary: 'route', driver: 'car', package: 'package', complaint: 'alert', suggestion: 'lightbulb', rectification: 'building', auth: 'logout',
+  purchase: 'receipt', itinerary: 'route', user: 'car', company: 'building', package: 'package', complaint: 'alert', suggestion: 'lightbulb', rectification: 'building', auth: 'logout',
 };
 
 @Component({
@@ -78,7 +79,7 @@ const TYPE_ICON: Record<ActivityEntity, IconName> = {
                       <span>{{ a.description }}</span>
                     </div>
                   </td>
-                  <td>{{ a.actorName }}@if (a.actorKind === 'driver') { <span class="subtle"> (motorista, app)</span> }</td>
+                  <td>{{ a.actorName }}@if (a.actorKind === 'user') { <span class="subtle"> (utilizador, app)</span> }</td>
                 </tr>
               }
             </tbody>
@@ -86,7 +87,7 @@ const TYPE_ICON: Record<ActivityEntity, IconName> = {
           @if (result(); as r) {
             @if (r.meta.total === 0) {
               <app-empty-state icon="history" [title]="search() || type() ? 'Nenhuma actividade encontrada' : 'Ainda sem actividade registada'"
-                               [message]="search() || type() ? 'Experimente outro filtro.' : 'As acções da equipa e dos motoristas ficam registadas aqui.'" />
+                               [message]="search() || type() ? 'Experimente outro filtro.' : 'As acções da equipa e dos utilizadores ficam registadas aqui.'" />
             }
           }
         </div>

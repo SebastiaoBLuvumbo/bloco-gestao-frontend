@@ -1,6 +1,6 @@
 # BLOCO Gestão — Frontend
 
-Backoffice da Gestão da aplicação (Angular). Páginas: Dashboard, Motoristas, Itinerários,
+Backoffice da Gestão da aplicação (Angular). Páginas: Dashboard, Utilizadores, Empresas, Itinerários,
 Compras e comprovativos, Pacotes, Reclamações, Sugestões, Retificações de edifícios, Actividades, Definições.
 
 ```bash

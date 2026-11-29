@@ -35,13 +35,14 @@ export class ShellComponent implements OnInit {
 
   protected readonly nav: NavItem[] = [
     { label: 'Dashboard', path: '/dashboard', icon: 'dashboard' },
-    { label: 'Motoristas', path: '/motoristas', icon: 'car', permission: 'drivers.view' },
+    { label: 'Utilizadores', path: '/utilizadores', icon: 'users', permission: 'users.view' },
+    { label: 'Empresas', path: '/empresas', icon: 'building', permission: 'companies.view' },
     { label: 'Itinerários', path: '/itinerarios', icon: 'route', permission: 'itineraries.view' },
     { label: 'Compras', path: '/compras', icon: 'receipt', permission: 'purchases.view' },
     { label: 'Pacotes', path: '/pacotes', icon: 'package', permission: 'packages.view' },
     { label: 'Reclamações', path: '/reclamacoes', icon: 'message', permission: 'complaints.view' },
     { label: 'Sugestões', path: '/sugestoes', icon: 'lightbulb', permission: 'suggestions.view' },
-    { label: 'Retificações', path: '/retificacoes', icon: 'building', permission: 'rectifications.view' },
+    { label: 'Retificações', path: '/retificacoes', icon: 'pin', permission: 'rectifications.view' },
     { label: 'Actividades', path: '/actividades', icon: 'history' },
     { label: 'Definições', path: '/definicoes', icon: 'settings' },
   ];

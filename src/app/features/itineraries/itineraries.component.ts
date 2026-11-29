@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
-import { BlockRef, BuildingRef, Driver, Itinerary, ItineraryStatus, Paginated } from '../../core/models/api.models';
+import { BlockRef, BuildingRef, AppUser, Itinerary, ItineraryStatus, Paginated } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmService } from '../../core/services/confirm.service';
-import { DriversService, ItinerariesService, SurveyDataService } from '../../core/services/gestao.service';
+import { AppUsersService, ItinerariesService, SurveyDataService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
 import { ITINERARY_STATUS, mapsLink, routeLink } from '../../core/utils/labels';
@@ -17,7 +17,7 @@ import { PaginationComponent } from '../../shared/components/pagination.componen
 import { RouteMapComponent } from '../../shared/components/route-map.component';
 import { SpinnerComponent } from '../../shared/components/spinner.component';
 
-interface Draft { id: string | null; name: string; driverId: string; scheduledFor: string; notes: string; stops: BuildingRef[] }
+interface Draft { id: string | null; name: string; userId: string; scheduledFor: string; notes: string; stops: BuildingRef[] }
 
 @Component({
   selector: 'app-itineraries',
@@ -28,7 +28,7 @@ interface Draft { id: string | null; name: string; driverId: string; scheduledFo
 })
 export class ItinerariesComponent implements OnInit {
   private readonly itineraries = inject(ItinerariesService);
-  private readonly driversS = inject(DriversService);
+  private readonly appUsersS = inject(AppUsersService);
   private readonly survey = inject(SurveyDataService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
@@ -40,8 +40,8 @@ export class ItinerariesComponent implements OnInit {
   protected readonly routeLink = routeLink;
   protected readonly filters: ('' | ItineraryStatus)[] = ['', 'planned', 'in_progress', 'completed', 'cancelled'];
 
-  /** ?motorista=<id> filtra; ?novo=<id> abre a criação para esse motorista. */
-  readonly motorista = input<string>();
+  /** ?utilizador=<id> filtra; ?novo=<id> abre a criação para esse utilizador. */
+  readonly utilizador = input<string>();
   readonly novo = input<string>();
 
   protected readonly result = signal<Paginated<Itinerary> | null>(null);
@@ -57,7 +57,7 @@ export class ItinerariesComponent implements OnInit {
 
   // Criação / edição
   protected readonly draft = signal<Draft | null>(null);
-  protected readonly drivers = signal<Driver[]>([]);
+  protected readonly users = signal<AppUser[]>([]);
   protected readonly blocks = signal<BlockRef[]>([]);
   protected readonly results = signal<BuildingRef[]>([]);
   protected readonly bSearch = signal('');
@@ -65,7 +65,7 @@ export class ItinerariesComponent implements OnInit {
   private readonly bSearchInput = new Subject<string>();
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
-  protected readonly selectedDriver = computed(() => this.drivers().find((d) => d.id === this.draft()?.driverId) ?? null);
+  protected readonly selectedUser = computed(() => this.users().find((d) => d.id === this.draft()?.userId) ?? null);
 
   ngOnInit() {
     this.searchInput.pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef)).subscribe((t) => {
@@ -81,7 +81,7 @@ export class ItinerariesComponent implements OnInit {
   load() {
     this.loading.set(true);
     this.error.set(null);
-    this.itineraries.list({ page: this.page(), pageSize: 15, status: this.status(), source: this.source(), search: this.search().trim(), driverId: this.motorista() }).subscribe({
+    this.itineraries.list({ page: this.page(), pageSize: 15, status: this.status(), source: this.source(), search: this.search().trim(), userId: this.utilizador() }).subscribe({
       next: (r) => { this.result.set(r); this.loading.set(false); },
       error: (e) => { this.error.set(apiErrorMessage(e, 'Não foi possível carregar os itinerários.')); this.loading.set(false); },
     });
@@ -91,7 +91,7 @@ export class ItinerariesComponent implements OnInit {
   setSource(s: string) { this.source.set(s); this.page.set(1); this.load(); }
   onSearch(v: string) { this.searchInput.next(v); }
   goTo(p: number) { this.page.set(p); this.load(); }
-  clearDriverFilter() { this.router.navigate([], { queryParams: { motorista: null } }).then(() => this.load()); }
+  clearUserFilter() { this.router.navigate([], { queryParams: { utilizador: null } }).then(() => this.load()); }
 
   open(it: Itinerary) {
     this.itineraries.get(it.id).subscribe({ next: ({ data }) => this.viewing.set(data), error: (e) => this.toast.error(apiErrorMessage(e)) });
@@ -101,14 +101,14 @@ export class ItinerariesComponent implements OnInit {
 
   // ---------- criação / edição ----------
   private loadOptions() {
-    this.driversS.all().subscribe({ next: (d) => this.drivers.set(d), error: () => this.drivers.set([]) });
+    this.appUsersS.all().subscribe({ next: (d) => this.users.set(d), error: () => this.users.set([]) });
     this.survey.blocks().subscribe({ next: (b) => this.blocks.set(b), error: () => this.blocks.set([]) });
     this.findBuildings();
   }
 
-  openCreate(driverId = '') {
+  openCreate(userId = '') {
     this.formError.set(null);
-    this.draft.set({ id: null, name: '', driverId, scheduledFor: '', notes: '', stops: [] });
+    this.draft.set({ id: null, name: '', userId, scheduledFor: '', notes: '', stops: [] });
     this.loadOptions();
     if (this.novo()) this.router.navigate([], { queryParams: { novo: null }, replaceUrl: true });
   }
@@ -118,14 +118,14 @@ export class ItinerariesComponent implements OnInit {
     this.formError.set(null);
     const local = it.scheduledFor ? new Date(new Date(it.scheduledFor).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
     this.draft.set({
-      id: it.id, name: it.name, driverId: it.driverId, scheduledFor: local, notes: it.notes ?? '',
+      id: it.id, name: it.name, userId: it.userId, scheduledFor: local, notes: it.notes ?? '',
       stops: it.stops.map((s) => ({ id: s.buildingId, name: s.name, blockId: '', blockCode: s.blockCode, latitude: s.latitude, longitude: s.longitude, floors: null, storeCount: 0 })),
     });
     this.loadOptions();
   }
 
-  viewingDriverName(d: Draft) {
-    return this.result()?.data.find((i) => i.id === d.id)?.driverName ?? this.drivers().find((x) => x.id === d.driverId)?.name ?? '';
+  viewingUserName(d: Draft) {
+    return this.result()?.data.find((i) => i.id === d.id)?.userName ?? this.users().find((x) => x.id === d.userId)?.name ?? '';
   }
 
   patch(p: Partial<Draft>) { this.draft.update((d) => (d ? { ...d, ...p } : d)); }
@@ -158,7 +158,7 @@ export class ItinerariesComponent implements OnInit {
     const d = this.draft();
     if (!d) return;
     if (d.name.trim().length < 2) return this.formError.set('Dê um nome ao itinerário.');
-    if (!d.id && !d.driverId) return this.formError.set('Escolha o motorista.');
+    if (!d.id && !d.userId) return this.formError.set('Escolha o utilizador.');
     if (!d.stops.length) return this.formError.set('Acrescente pelo menos uma paragem.');
     const body = {
       name: d.name.trim(), stops: d.stops.map((s) => s.id), notes: d.notes.trim() || null,
@@ -166,10 +166,10 @@ export class ItinerariesComponent implements OnInit {
     };
     this.saving.set(true);
     this.formError.set(null);
-    (d.id ? this.itineraries.update(d.id, body) : this.itineraries.create({ ...body, driverId: d.driverId })).subscribe({
+    (d.id ? this.itineraries.update(d.id, body) : this.itineraries.create({ ...body, userId: d.userId })).subscribe({
       next: ({ data }) => {
         this.saving.set(false); this.draft.set(null); this.load(); this.viewing.set(data);
-        this.toast.success(d.id ? 'Itinerário actualizado.' : `Itinerário criado para ${data.driverName}: foi usado 1 crédito.`);
+        this.toast.success(d.id ? 'Itinerário actualizado.' : `Itinerário criado para ${data.userName}: foi usado 1 crédito.`);
       },
       error: (e) => { this.saving.set(false); this.formError.set(apiErrorMessage(e)); },
     });
@@ -178,7 +178,7 @@ export class ItinerariesComponent implements OnInit {
   async cancel(it: Itinerary) {
     const ok = await this.confirm.ask({
       title: `Cancelar o itinerário ${it.name}?`,
-      message: it.status === 'planned' ? 'Ainda não começou: o crédito é devolvido ao motorista.' : 'Já está em curso: o crédito não é devolvido.',
+      message: it.status === 'planned' ? 'Ainda não começou: o crédito é devolvido ao utilizador.' : 'Já está em curso: o crédito não é devolvido.',
       confirmLabel: 'Cancelar itinerário', danger: true,
     });
     if (!ok) return;

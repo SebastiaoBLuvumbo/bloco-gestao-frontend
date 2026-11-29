@@ -1,4 +1,4 @@
-import { ComplaintCategory, ComplaintStatus, GestaoRole, ItineraryStatus, PurchaseStatus, ReviewStatus } from '../models/api.models';
+import { AppUserKind, Bond, BondStatus, CompanyStatus, CompanyType, Regularity, ComplaintCategory, ComplaintStatus, GestaoRole, ItineraryStatus, PurchaseStatus, ReviewStatus } from '../models/api.models';
 
 export const ROLE_LABELS: Record<GestaoRole, string> = { admin: 'Administrador', operator: 'Operador' };
 export const roleLabel = (r: GestaoRole | null | undefined) => (r ? ROLE_LABELS[r] : '—');
@@ -48,3 +48,14 @@ export function distanceMeters(a: { latitude: number; longitude: number }, b: { 
   const h = Math.sin(r(b.latitude - a.latitude) / 2) ** 2 + Math.cos(r(a.latitude)) * Math.cos(r(b.latitude)) * Math.sin(r(b.longitude - a.longitude) / 2) ** 2;
   return Math.round(2 * R * Math.asin(Math.sqrt(h)));
 }
+
+export const KIND_LABELS: Record<AppUserKind, string> = { driver: 'Motorista', courier: 'Entregador', pedestrian: 'Pião' };
+export const BOND_LABELS: Record<Bond, string> = { individual: 'Individual', company: 'Empresarial' };
+export const REGULARITY_LABELS: Record<Regularity, string> = { frequent: 'Frequente', occasional: 'Ocasional', constant: 'Constante' };
+export const BOND_STATUS: Record<BondStatus, { label: string; tone: 'ok' | 'warn' | 'bad' }> = {
+  accepted: { label: 'Aceite', tone: 'ok' }, pending: { label: 'Pendente', tone: 'warn' }, rejected: { label: 'Rejeitado', tone: 'bad' },
+};
+export const COMPANY_TYPE_LABELS: Record<CompanyType, string> = { transport: 'Transporte', delivery: 'Entrega' };
+export const COMPANY_STATUS: Record<CompanyStatus, { label: string; tone: 'warn' | 'ok' | 'bad' }> = {
+  pending: { label: 'Pendente', tone: 'warn' }, active: { label: 'Activa', tone: 'ok' }, suspended: { label: 'Suspensa', tone: 'bad' },
+};

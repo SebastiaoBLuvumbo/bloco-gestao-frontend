@@ -5,11 +5,11 @@
     </div>
     <label><span class="sr-only">Origem</span>
       <select class="select" (change)="setSource($any($event.target).value)">
-        <option value="">Todas as origens</option><option value="backoffice">Criados no backoffice</option><option value="app">Criados na app</option>
+        <option value="">Todas as origens</option><option value="backoffice">Criados no backoffice</option><option value="app">Criados na app</option><option value="company">Atribuídos por empresas</option>
       </select></label>
     <label class="search"><span class="sr-only">Pesquisar</span><app-icon name="search" [size]="16" />
-      <input class="input" type="search" placeholder="Nome, motorista ou prédio" (input)="onSearch($any($event.target).value)" /></label>
-    @if (motorista()) { <button type="button" class="btn btn-ghost" (click)="clearDriverFilter()"><app-icon name="x" [size]="14" /> Só este motorista</button> }
+      <input class="input" type="search" placeholder="Nome, utilizador ou prédio" (input)="onSearch($any($event.target).value)" /></label>
+    @if (utilizador()) { <button type="button" class="btn btn-ghost" (click)="clearUserFilter()"><app-icon name="x" [size]="14" /> Só este utilizador</button> }
     <span class="spacer"></span>
     @if (auth.can('itineraries.manage')) {
       <button type="button" class="btn btn-primary" (click)="openCreate()"><app-icon name="plus" [size]="16" /> Novo itinerário</button>
@@ -22,15 +22,15 @@
     <div class="table-wrap">
       <table class="data" [class.loading]="loading() && result()">
         <thead><tr>
-          <th scope="col">Itinerário</th><th scope="col">Motorista</th><th scope="col">Paragens</th>
+          <th scope="col">Itinerário</th><th scope="col">Utilizador</th><th scope="col">Paragens</th>
           <th scope="col">Estado</th><th scope="col">Agendado</th><th scope="col">Criado</th>
           <th scope="col" class="actions"><span class="sr-only">Acções</span></th>
         </tr></thead>
         <tbody>
           @for (it of result()?.data ?? []; track it.id) {
             <tr>
-              <td><button type="button" class="link-btn" (click)="open(it)">{{ it.name }}</button><span class="sub">{{ it.source === 'app' ? 'criado na app' : 'por ' + it.createdByName }}</span></td>
-              <td>{{ it.driverName }}</td>
+              <td><button type="button" class="link-btn" (click)="open(it)">{{ it.name }}</button><span class="sub">{{ it.source === 'app' ? 'criado na app' : it.source === 'company' ? 'atribuído pela empresa' : 'por ' + it.createdByName }}</span></td>
+              <td>{{ it.userName }}@if (it.chargedTo === 'company') { <span class="sub">pago por {{ it.companyName }}</span> }</td>
               <td class="nowrap">
                 <span class="num">{{ it.stops.length }}</span>
                 @if (it.status !== 'planned') { <span class="subtle"> ({{ visited(it) }} visitadas)</span> }
@@ -45,7 +45,7 @@
         </tbody>
       </table>
       @if (result(); as r) { @if (r.meta.total === 0) {
-        <app-empty-state icon="route" title="Nenhum itinerário" message="Cada itinerário é uma rota pelos prédios do levantamento e usa 1 crédito do motorista." />
+        <app-empty-state icon="route" title="Nenhum itinerário" message="Cada itinerário é uma rota pelos prédios do levantamento e usa 1 crédito do utilizador." />
       } }
     </div>
     @if (result(); as r) { @if (r.meta.total > 0) { <app-pagination [meta]="r.meta" (pageChange)="goTo($event)" /> } }
@@ -53,10 +53,12 @@
 </section>
 
 @if (viewing(); as it) {
-  <app-modal [title]="it.name" [subtitle]="it.driverName + ', ' + it.stops.length + ' paragens'" size="wide" (closed)="viewing.set(null)">
+  <app-modal [title]="it.name" [subtitle]="it.userName + ', ' + it.stops.length + ' paragens'" size="wide" (closed)="viewing.set(null)">
     <div class="head-line">
       <span class="tone" [class]="statusMeta[it.status].tone">{{ statusMeta[it.status].label }}</span>
-      @if (it.creditRefunded) { <span class="subtle">crédito devolvido</span> }
+      <span class="subtle">{{ it.chargedTo === 'company' ? 'Pago pelo pacote da empresa ' + it.companyName : 'Pago com os créditos do utilizador' }}</span>
+      @if (it.source === 'company') { <span class="subtle">· atribuído pela empresa</span> }
+      @if (it.creditRefunded) { <span class="subtle">· crédito devolvido</span> }
       @if (it.scheduledFor) { <span class="subtle">agendado para {{ it.scheduledFor | date: "d 'de' MMM, HH:mm" }}</span> }
     </div>
     <div class="layout">
@@ -94,20 +96,21 @@
 }
 
 @if (draft(); as d) {
-  <app-modal [title]="d.id ? 'Editar itinerário' : 'Novo itinerário'" [subtitle]="d.id ? 'Só antes de o motorista começar.' : 'Usa 1 crédito do motorista. Cancelar antes de começar devolve-o.'" size="wide" (closed)="draft.set(null)">
+  <app-modal [title]="d.id ? 'Editar itinerário' : 'Novo itinerário'" [subtitle]="d.id ? 'Só antes de o utilizador começar.' : 'Usa 1 crédito do utilizador. Cancelar antes de começar devolve-o.'" size="wide" (closed)="draft.set(null)">
     @if (formError()) { <div class="form-alert" role="alert" style="margin-bottom: 14px"><app-icon name="alert" [size]="16" /><span>{{ formError() }}</span></div> }
     <div class="form-row">
       <div class="field"><label for="i-name">Nome</label>
         <input id="i-name" class="input" [value]="d.name" (input)="patch({ name: $any($event.target).value })" placeholder="Ex.: Entregas da manhã" /></div>
-      <div class="field"><label for="i-driver">Motorista</label>
-        @if (d.id) { <input id="i-driver" class="input" [value]="viewingDriverName(d)" readonly /> }
+      <div class="field"><label for="i-user">Utilizador</label>
+        @if (d.id) { <input id="i-user" class="input" [value]="viewingUserName(d)" readonly /> }
         @else {
-          <select id="i-driver" class="select" (change)="patch({ driverId: $any($event.target).value })">
-            <option value="" [selected]="!d.driverId">Escolher motorista</option>
-            @for (dr of drivers(); track dr.id) { <option [value]="dr.id" [selected]="dr.id === d.driverId">{{ dr.name }} ({{ dr.credits }} créditos)</option> }
+          <select id="i-user" class="select" (change)="patch({ userId: $any($event.target).value })">
+            <option value="" [selected]="!d.userId">Escolher utilizador</option>
+            @for (du of users(); track du.id) { <option [value]="du.id" [selected]="du.id === d.userId">{{ du.name }}{{ du.bond === 'company' && du.bondStatus === 'accepted' ? ' (empresa ' + du.companyName + ')' : ' (' + du.credits + ' créditos)' }}</option> }
           </select>
-          @if (selectedDriver(); as sd) {
-            @if (sd.credits < 1) { <span class="field-error">Sem créditos: é preciso comprar um pacote.</span> }
+          @if (selectedUser(); as sd) {
+            @if (sd.bond === 'company' && sd.bondStatus === 'accepted') { <span class="hint">Colaborador de {{ sd.companyName }}: o crédito sai do pacote da empresa.</span> }
+            @else if (sd.credits < 1) { <span class="field-error">Sem créditos: é preciso comprar um pacote.</span> }
             @else { <span class="hint">Fica com {{ sd.credits - 1 }} crédito(s) depois de criar.</span> }
           }
         }</div>
@@ -156,7 +159,7 @@
           </ol>
           <app-route-map [stops]="previewStops()" />
         } @else {
-          <p class="muted empty-stops">Acrescente os prédios pela ordem em que o motorista os vai visitar.</p>
+          <p class="muted empty-stops">Acrescente os prédios pela ordem em que o utilizador os vai visitar.</p>
         }
       </section>
     </div>

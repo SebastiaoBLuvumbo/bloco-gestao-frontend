@@ -1,7 +1,7 @@
 <section class="panel">
   <div class="toolbar">
     <label class="search">
-      <span class="sr-only">Pesquisar motoristas</span>
+      <span class="sr-only">Pesquisar utilizadores</span>
       <app-icon name="search" [size]="16" />
       <input class="input" type="search" placeholder="Pesquisar por nome, telefone, email ou matrícula" (input)="onSearch($any($event.target).value)" />
     </label>
@@ -10,20 +10,32 @@
       <button type="button" [attr.aria-pressed]="status() === 'active'" (click)="setStatus('active')">Activos</button>
       <button type="button" [attr.aria-pressed]="status() === 'inactive'" (click)="setStatus('inactive')">Inactivos</button>
     </div>
+    <select class="select" aria-label="Tipo" (change)="setFilter('kind', $any($event.target).value)">
+      <option value="">Todos os tipos</option>
+      @for (k of kinds; track k) { <option [value]="k">{{ kindLabels[k] }}</option> }
+    </select>
+    <select class="select" aria-label="Vínculo" (change)="setFilter('bond', $any($event.target).value)">
+      <option value="">Todos os vínculos</option>
+      <option value="individual">Individual</option><option value="company">Empresarial</option>
+    </select>
+    <select class="select" aria-label="Estado do vínculo" (change)="setFilter('bondStatus', $any($event.target).value)">
+      <option value="">Estado do vínculo</option>
+      @for (b of bondStatuses; track b) { <option [value]="b">{{ bondStatusMeta[b].label }}</option> }
+    </select>
     <span class="spacer"></span>
-    @if (auth.can('drivers.manage')) {
-      <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo motorista</button>
+    @if (auth.can('users.manage')) {
+      <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo utilizador</button>
     }
   </div>
 
   @if (error()) {
-    <app-empty-state icon="alert" title="Não foi possível carregar os motoristas" [message]="error()!"><button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state>
+    <app-empty-state icon="alert" title="Não foi possível carregar os utilizadores" [message]="error()!"><button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state>
   } @else {
     <div class="table-wrap">
       <table class="data" [class.loading]="loading() && result()">
         <thead><tr>
-          <th scope="col">Motorista</th><th scope="col">Telefone</th><th scope="col">Viatura</th>
-          <th scope="col" class="right">Créditos</th><th scope="col">App</th><th scope="col">Estado</th>
+          <th scope="col">Utilizador</th><th scope="col">Telefone</th><th scope="col">Tipo</th><th scope="col">Vínculo</th>
+          <th scope="col">Estado do vínculo</th><th scope="col">Regularidade</th><th scope="col" class="right">Créditos</th><th scope="col">Estado</th>
           <th scope="col" class="actions"><span class="sr-only">Acções</span></th>
         </tr></thead>
         <tbody>
@@ -32,13 +44,15 @@
               <td><div class="person"><span class="avatar">{{ initials(d.name) }}</span>
                 <div><button type="button" class="link-btn" (click)="openDetails(d)">{{ d.name }}</button><span class="sub">{{ d.email ?? 'sem email' }}</span></div></div></td>
               <td class="num nowrap">{{ d.phone }}</td>
-              <td class="nowrap">{{ d.vehiclePlate ?? '—' }}</td>
-              <td class="right"><span class="credits-pill" [class.zero]="!d.credits">{{ d.credits }}</span></td>
-              <td class="nowrap">@if (d.firebaseUid) { <span class="tone ok">Ligada</span> } @else { <span class="subtle">Ainda não entrou</span> }</td>
+              <td class="nowrap"><span class="kind" [attr.data-k]="d.kind">{{ kindLabels[d.kind] }}</span></td>
+              <td>@if (d.bond === 'company') { <span class="nowrap">Empresarial</span><span class="sub">{{ d.companyName }}</span> } @else { Individual }</td>
+              <td>@if (d.bondStatus) { <span class="tone" [class]="bondStatusMeta[d.bondStatus].tone">{{ bondStatusMeta[d.bondStatus].label }}</span> } @else { <span class="subtle">—</span> }</td>
+              <td class="nowrap">{{ regularityLabels[d.regularity] }}</td>
+              <td class="right">@if (d.bond === 'company' && d.bondStatus === 'accepted') { <span class="subtle" title="Usa o pacote da empresa">empresa</span> } @else { <span class="credits-pill" [class.zero]="!d.credits">{{ d.credits }}</span> }</td>
               <td><app-status-badge [status]="d.status" /></td>
               <td class="actions">
                 <button type="button" class="icon-btn" (click)="openDetails(d)" [attr.aria-label]="'Ver ' + d.name"><app-icon name="eye" [size]="17" /></button>
-                @if (auth.can('drivers.manage')) {
+                @if (auth.can('users.manage')) {
                   <button type="button" class="icon-btn" (click)="open(d)" [attr.aria-label]="'Editar ' + d.name"><app-icon name="edit" [size]="16" /></button>
                   <button type="button" class="icon-btn" (click)="toggleStatus(d)" [attr.aria-label]="(d.status === 'active' ? 'Desactivar ' : 'Activar ') + d.name"><app-icon name="power" [size]="16" /></button>
                 }
@@ -48,8 +62,8 @@
         </tbody>
       </table>
       @if (result(); as r) { @if (r.meta.total === 0) {
-        <app-empty-state icon="car" [title]="search() || status() ? 'Nenhum motorista encontrado' : 'Ainda não há motoristas'"
-                         message="Os motoristas registam-se na app, ou podem ser registados aqui." />
+        <app-empty-state icon="car" [title]="search() || status() || kind() || bond() || bondStatus() ? 'Nenhum utilizador encontrado' : 'Ainda não há utilizadores'"
+                         message="Os utilizadores registam-se na app, ou podem ser registados aqui." />
       } }
     </div>
     @if (result(); as r) { @if (r.meta.total > 0) { <app-pagination [meta]="r.meta" (pageChange)="goTo($event)" /> } }
@@ -57,9 +71,9 @@
 </section>
 
 @if (editing() !== undefined) {
-  <app-modal [title]="editing() ? 'Editar motorista' : 'Novo motorista'"
-             subtitle="Se o motorista entrar na app com o mesmo email (confirmado), a conta fica associada a este registo." (closed)="editing.set(undefined)">
-    <form id="driver-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <app-modal [title]="editing() ? 'Editar utilizador' : 'Novo utilizador'"
+             subtitle="Se o utilizador entrar na app com o mesmo email (confirmado), a conta fica associada a este registo." (closed)="editing.set(undefined)">
+    <form id="user-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
       @if (formError()) { <div class="form-alert" role="alert"><app-icon name="alert" [size]="16" /><span>{{ formError() }}</span></div> }
       <div class="field"><label for="d-name">Nome completo</label>
         <input id="d-name" class="input" formControlName="name" [class.invalid]="fieldError(form.controls.name)" />
@@ -71,13 +85,35 @@
         <div class="field"><label for="d-plate">Matrícula <span class="optional">(opcional)</span></label>
           <input id="d-plate" class="input" formControlName="vehiclePlate" placeholder="LD-00-00-AA" /></div>
       </div>
+      <div class="form-row">
+        <div class="field"><label for="d-kind">Tipo</label>
+          <select id="d-kind" class="select" formControlName="kind">@for (k of kinds; track k) { <option [value]="k">{{ kindLabels[k] }}</option> }</select></div>
+        <div class="field"><label for="d-reg">Regularidade</label>
+          <select id="d-reg" class="select" formControlName="regularity">@for (r of regularities; track r) { <option [value]="r">{{ regularityLabels[r] }}</option> }</select></div>
+      </div>
+      <div class="field"><span class="field-label" id="d-bond">Vínculo</span>
+        <div class="segmented" role="group" aria-labelledby="d-bond">
+          <button type="button" [attr.aria-pressed]="form.controls.bond.value === 'individual'" (click)="form.controls.bond.setValue('individual')">Individual</button>
+          <button type="button" [attr.aria-pressed]="form.controls.bond.value === 'company'" (click)="form.controls.bond.setValue('company')">Empresarial</button>
+        </div></div>
+      @if (form.controls.bond.value === 'company') {
+        <div class="form-row">
+          <div class="field"><label for="d-company">Empresa</label>
+            <select id="d-company" class="select" formControlName="companyId">
+              <option value="">Escolher empresa</option>
+              @for (c of companies(); track c.id) { <option [value]="c.id">{{ c.name }} ({{ c.nif }})</option> }
+            </select></div>
+          <div class="field"><label for="d-bs">Estado do vínculo</label>
+            <select id="d-bs" class="select" formControlName="bondStatus">@for (b of bondStatuses; track b) { <option [value]="b">{{ bondStatusMeta[b].label }}</option> }</select></div>
+        </div>
+      }
       <div class="field"><label for="d-email">Email <span class="optional">(o da conta na app)</span></label>
         <input id="d-email" class="input" type="email" formControlName="email" [class.invalid]="fieldError(form.controls.email)" />
         @if (fieldError(form.controls.email); as m) { <span class="field-error">{{ m }}</span> }</div>
     </form>
     <div modal-footer class="modal-actions">
       <button type="button" class="btn btn-ghost" (click)="editing.set(undefined)">Cancelar</button>
-      <button type="submit" form="driver-form" class="btn btn-primary" [disabled]="saving()">@if (saving()) { <app-spinner [size]="14" /> } {{ editing() ? 'Guardar' : 'Registar' }}</button>
+      <button type="submit" form="user-form" class="btn btn-primary" [disabled]="saving()">@if (saving()) { <app-spinner [size]="14" /> } {{ editing() ? 'Guardar' : 'Registar' }}</button>
     </div>
   </app-modal>
 }
@@ -85,7 +121,10 @@
 @if (viewing(); as d) {
   <app-modal [title]="d.name" [subtitle]="d.phone + (d.vehiclePlate ? ', ' + d.vehiclePlate : '')" size="wide" (closed)="viewing.set(null)">
     <div class="stats">
-      <div class="stat"><span>Créditos disponíveis</span><strong class="num">{{ d.credits }}</strong></div>
+      <div class="stat"><span>{{ kindLabels[d.kind] }} · {{ regularityLabels[d.regularity] }}</span>
+        <strong class="small">@if (d.bond === 'company') { {{ d.companyName }} ({{ d.bondStatus ? bondStatusMeta[d.bondStatus].label : '' }}) } @else { Individual }</strong></div>
+      <div class="stat"><span>Créditos disponíveis</span>
+        @if (d.bond === 'company' && d.bondStatus === 'accepted') { <strong class="small">Usa o pacote da empresa</strong> } @else { <strong class="num">{{ d.credits }}</strong> }</div>
       <div class="stat"><span>Conta na app</span><strong class="small">{{ d.firebaseUid ? 'Ligada' : 'Ainda não entrou' }}</strong></div>
       <div class="stat"><span>Registado</span><strong class="small">{{ d.source === 'app' ? 'Pela app' : 'No backoffice' }}, {{ d.createdAt | date: 'dd/MM/y' }}</strong></div>
     </div>
@@ -122,16 +161,16 @@
         }
       </section>
       <section>
-        <h3 class="sub">Compras recentes <a routerLink="/compras" [queryParams]="{ motorista: d.id }">ver todas</a></h3>
-        @if (driverPurchases(); as ps) {
+        <h3 class="sub">Compras recentes <a routerLink="/compras" [queryParams]="{ utilizador: d.id }">ver todas</a></h3>
+        @if (userPurchases(); as ps) {
           @if (ps.length) {
             <ul class="mini">@for (p of ps; track p.id) {
               <li><span>{{ p.package.name }} <span class="subtle money">{{ formatKz(p.package.price) }}</span></span><span class="tone" [class]="purchaseStatus[p.status].tone">{{ purchaseStatus[p.status].label }}</span></li>
             }</ul>
           } @else { <p class="muted small-text">Sem compras.</p> }
         }
-        <h3 class="sub">Itinerários recentes <a routerLink="/itinerarios" [queryParams]="{ motorista: d.id }">ver todos</a></h3>
-        @if (driverItineraries(); as its) {
+        <h3 class="sub">Itinerários recentes <a routerLink="/itinerarios" [queryParams]="{ utilizador: d.id }">ver todos</a></h3>
+        @if (userItineraries(); as its) {
           @if (its.length) {
             <ul class="mini">@for (it of its; track it.id) {
               <li><span>{{ it.name }} <span class="subtle">{{ it.stops.length }} paragens</span></span><span class="tone" [class]="itineraryStatus[it.status].tone">{{ itineraryStatus[it.status].label }}</span></li>
@@ -141,7 +180,7 @@
       </section>
     </div>
     <div modal-footer class="modal-actions">
-      @if (auth.can('drivers.manage')) {
+      @if (auth.can('users.manage')) {
         <button type="button" class="btn btn-ghost" style="color: var(--danger); margin-right: auto" (click)="remove(d)">Eliminar</button>
         <button type="button" class="btn" (click)="toggleStatus(d)">{{ d.status === 'active' ? 'Desactivar' : 'Activar' }}</button>
         <button type="button" class="btn" (click)="open(d)">Editar</button>

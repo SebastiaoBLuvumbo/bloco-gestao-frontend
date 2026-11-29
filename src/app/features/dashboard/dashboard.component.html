@@ -8,7 +8,7 @@
   <div class="context">
     <div>
       <h2>Gestão da aplicação</h2>
-      <p class="muted">Dados dos prédios vindos do levantamento; vendas e viagens dos motoristas.</p>
+      <p class="muted">Dados dos prédios vindos do levantamento; vendas e viagens dos utilizadores.</p>
     </div>
     <button type="button" class="btn" (click)="load()" [disabled]="loading()">
       @if (loading()) { <app-spinner [size]="14" /> } @else { <app-icon name="refresh" [size]="16" /> } Actualizar
@@ -21,10 +21,10 @@
       <strong class="kpi-value num">{{ d.purchases.pendingValidation }}</strong>
       <span class="kpi-foot">{{ d.purchases.awaitingProof }} compra(s) ainda sem comprovativo</span>
     </a>
-    <a class="kpi" routerLink="/motoristas">
-      <span class="kpi-label"><app-icon name="car" [size]="16" /> Motoristas activos</span>
-      <strong class="kpi-value num">{{ d.drivers.active }}</strong>
-      <span class="kpi-foot">{{ d.drivers.withCredits }} com créditos, de {{ d.drivers.total }} registados</span>
+    <a class="kpi" routerLink="/utilizadores">
+      <span class="kpi-label"><app-icon name="car" [size]="16" /> Utilizadores activos</span>
+      <strong class="kpi-value num">{{ d.users.active }}</strong>
+      <span class="kpi-foot">{{ d.users.byKind.driver }} motoristas · {{ d.users.byKind.courier }} entregadores · {{ d.users.byKind.pedestrian }} piões</span>
     </a>
     <div class="kpi">
       <span class="kpi-label"><app-icon name="coins" [size]="16" /> Vendas aprovadas</span>
@@ -33,12 +33,17 @@
     </div>
     <div class="kpi">
       <span class="kpi-label"><app-icon name="route" [size]="16" /> Créditos</span>
-      <strong class="kpi-value num">{{ d.drivers.creditsAvailable | number }}</strong>
-      <span class="kpi-foot">disponíveis; {{ d.purchases.creditsSold | number }} vendidos no total</span>
+      <strong class="kpi-value num">{{ d.users.creditsAvailable + d.companies.creditsAvailable | number }}</strong>
+      <span class="kpi-foot">disponíveis ({{ d.companies.creditsAvailable | number }} em empresas); {{ d.purchases.creditsSold | number }} vendidos</span>
     </div>
   </section>
 
   <section class="todo" aria-label="Por tratar">
+    @if (auth.can('companies.view')) {
+      <a class="todo-item" routerLink="/empresas" [class.has]="d.companies.pending > 0">
+        <app-icon name="building" [size]="17" /><span>Empresas por aprovar</span><strong class="num">{{ d.companies.pending }}</strong>
+      </a>
+    }
     @if (auth.can('complaints.view')) {
       <a class="todo-item" routerLink="/reclamacoes" [class.has]="openComplaints(d) > 0">
         <app-icon name="message" [size]="17" /><span>Reclamações por tratar</span><strong class="num">{{ openComplaints(d) }}</strong>
@@ -68,7 +73,7 @@
             @for (p of d.pendingValidation; track p.id) {
               <li>
                 <div>
-                  <strong>{{ p.driverName }}</strong>
+                  <strong>{{ p.userName }}</strong>
                   <span class="subtle">{{ p.package.name }}, {{ p.package.credits }} itinerário(s)</span>
                 </div>
                 <span class="money">{{ formatKz(p.package.price) }}</span>
@@ -77,7 +82,7 @@
             }
           </ul>
         } @else {
-          <app-empty-state icon="check" title="Nada por validar" message="Os comprovativos enviados pelos motoristas aparecem aqui." />
+          <app-empty-state icon="check" title="Nada por validar" message="Os comprovativos enviados pelos utilizadores aparecem aqui." />
         }
       </div>
     </article>
@@ -101,7 +106,7 @@
           <ul class="list compact">
             @for (it of d.recentItineraries; track it.id) {
               <li>
-                <div><strong>{{ it.name }}</strong><span class="subtle">{{ it.driverName }}, {{ it.stops.length }} paragens</span></div>
+                <div><strong>{{ it.name }}</strong><span class="subtle">{{ it.userName }}, {{ it.stops.length }} paragens</span></div>
                 <span class="tone" [class]="statusMeta[it.status].tone">{{ statusMeta[it.status].label }}</span>
                 <span class="subtle nowrap">{{ it.createdAt | timeAgo }}</span>
               </li>

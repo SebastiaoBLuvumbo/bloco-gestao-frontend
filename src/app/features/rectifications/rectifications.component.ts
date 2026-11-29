@@ -14,7 +14,7 @@ import { PaginationComponent } from '../../shared/components/pagination.componen
 import { RouteMapComponent } from '../../shared/components/route-map.component';
 import { SpinnerComponent } from '../../shared/components/spinner.component';
 
-/** Retificações de edifícios sugeridas pelos motoristas; aprovar aplica-as ao levantamento oficial. */
+/** Retificações de edifícios sugeridas pelos utilizadores; aprovar aplica-as ao levantamento oficial. */
 @Component({
   selector: 'app-rectifications',
   imports: [DatePipe, DecimalPipe, IconComponent, EmptyStateComponent, ModalComponent, PaginationComponent, RouteMapComponent, SpinnerComponent],

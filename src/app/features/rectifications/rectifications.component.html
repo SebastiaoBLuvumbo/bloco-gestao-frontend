@@ -3,7 +3,7 @@
     <div class="segmented" role="group" aria-label="Estado">
       @for (f of filters; track f) { <button type="button" [attr.aria-pressed]="status() === f" (click)="setStatus(f)">{{ f ? labels[f] : 'Todas' }}</button> }
     </div>
-    <p class="hint">Correcções aos edifícios do levantamento sugeridas pelos motoristas. Aprovar aplica coordenadas e pisos aos dados oficiais.</p>
+    <p class="hint">Correcções aos edifícios do levantamento sugeridas pelos utilizadores. Aprovar aplica coordenadas e pisos aos dados oficiais.</p>
   </div>
   @if (error()) {
     <app-empty-state icon="alert" title="Não foi possível carregar as retificações" [message]="error()!"><button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state>
@@ -11,7 +11,7 @@
     <div class="table-wrap">
       <table class="data" [class.loading]="loading() && result()">
         <thead><tr>
-          <th scope="col">Edifício</th><th scope="col">Proposta</th><th scope="col">Motorista</th>
+          <th scope="col">Edifício</th><th scope="col">Proposta</th><th scope="col">Utilizador</th>
           <th scope="col">Estado</th><th scope="col">Recebida</th><th scope="col" class="actions"><span class="sr-only">Acções</span></th>
         </tr></thead>
         <tbody>
@@ -19,7 +19,7 @@
             <tr>
               <td><strong class="name">{{ r.building.name }}</strong><span class="sub">Bloco {{ r.building.blockCode }}</span></td>
               <td>{{ summary(r) }}<span class="sub comment">“{{ r.comment }}”</span></td>
-              <td>{{ r.driverName }}</td>
+              <td>{{ r.userName }}</td>
               <td><span class="tone" [class]="meta[r.status].tone">{{ meta[r.status].label }}</span></td>
               <td class="muted nowrap">{{ r.createdAt | date: 'dd/MM/y HH:mm' }}</td>
               <td class="actions"><button type="button" class="btn sm" [class.btn-primary]="r.status === 'pending' && auth.can('rectifications.review')" (click)="open(r)">
@@ -30,7 +30,7 @@
       </table>
       @if (result(); as r) { @if (r.meta.total === 0) {
         <app-empty-state [icon]="status() === 'pending' ? 'check' : 'building'" [title]="status() === 'pending' ? 'Nenhuma retificação por rever' : 'Nenhuma retificação'"
-                         message="Quando um motorista encontra um edifício mal localizado ou com pisos errados, a sugestão aparece aqui." />
+                         message="Quando um utilizador encontra um edifício mal localizado ou com pisos errados, a sugestão aparece aqui." />
       } }
     </div>
     @if (result(); as r) { @if (r.meta.total > 0) { <app-pagination [meta]="r.meta" (pageChange)="goTo($event)" /> } }
@@ -38,7 +38,7 @@
 </section>
 
 @if (viewing(); as r) {
-  <app-modal [title]="'Edifício ' + r.building.name" [subtitle]="'Bloco ' + r.building.blockCode + ' · sugerido por ' + r.driverName + ' em ' + (r.createdAt | date: 'dd/MM/y HH:mm')" size="wide" (closed)="viewing.set(null)">
+  <app-modal [title]="'Edifício ' + r.building.name" [subtitle]="'Bloco ' + r.building.blockCode + ' · sugerido por ' + r.userName + ' em ' + (r.createdAt | date: 'dd/MM/y HH:mm')" size="wide" (closed)="viewing.set(null)">
     <div class="head-line">
       <span class="tone" [class]="meta[r.status].tone">{{ meta[r.status].label }}</span>
       @if (r.reviewedByName) { <span class="subtle">por {{ r.reviewedByName }} em {{ r.reviewedAt | date: "d 'de' MMM, HH:mm" }}</span> }
@@ -79,7 +79,7 @@
 
     @if (rejecting()) {
       <div class="field" style="margin-top: 14px">
-        <label for="r-reason">Motivo da rejeição (o motorista vê-o na app)</label>
+        <label for="r-reason">Motivo da rejeição (o utilizador vê-o na app)</label>
         <textarea id="r-reason" class="textarea" rows="2" maxlength="1000" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
       </div>
     }

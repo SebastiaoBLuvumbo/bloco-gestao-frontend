@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
-import { Driver, Paginated, Package, ProofFile, Purchase, PurchaseStatus } from '../../core/models/api.models';
+import { AppUser, Company, Paginated, Package, ProofFile, Purchase, PurchaseStatus } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmService } from '../../core/services/confirm.service';
-import { DriversService, PackagesService, PurchasesService } from '../../core/services/gestao.service';
+import { AppUsersService, CompaniesService, PackagesService, PurchasesService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
 import { PURCHASE_STATUS, formatKz } from '../../core/utils/labels';
@@ -31,7 +31,7 @@ const EVENT_LABEL: Record<string, string> = {
 })
 export class PurchasesComponent implements OnInit {
   private readonly purchases = inject(PurchasesService);
-  private readonly driversS = inject(DriversService);
+  private readonly appUsersS = inject(AppUsersService);
   private readonly packagesS = inject(PackagesService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
@@ -43,9 +43,9 @@ export class PurchasesComponent implements OnInit {
   protected readonly formatKz = formatKz;
   protected readonly filters: ('' | PurchaseStatus)[] = ['pending_validation', 'awaiting_proof', 'approved', 'rejected', ''];
 
-  /** ?ver=<id> abre uma compra; ?motorista=<id> filtra por motorista. */
+  /** ?ver=<id> abre uma compra; ?utilizador=<id> filtra por utilizador. */
   readonly ver = input<string>();
-  readonly motorista = input<string>();
+  readonly utilizador = input<string>();
 
   protected readonly result = signal<Paginated<Purchase> | null>(null);
   protected readonly loading = signal(true);
@@ -63,13 +63,18 @@ export class PurchasesComponent implements OnInit {
   protected readonly uploading = signal(false);
 
   protected readonly creating = signal(false);
-  protected readonly drivers = signal<Driver[]>([]);
+  protected readonly users = signal<AppUser[]>([]);
   protected readonly packages = signal<Package[]>([]);
-  protected readonly newDriver = signal('');
+  protected readonly newUser = signal('');
+  /** Quem compra: um utilizador (créditos próprios) ou uma empresa (pacote da empresa). */
+  protected readonly buyerType = signal<'user' | 'company'>('user');
+  protected readonly newCompany = signal('');
+  protected readonly companies = signal<Company[]>([]);
+  private readonly companiesS = inject(CompaniesService);
   protected readonly newPackage = signal('');
 
   ngOnInit() {
-    if (this.motorista()) this.status.set('');
+    if (this.utilizador()) this.status.set('');
     this.searchInput.pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef)).subscribe((t) => {
       this.search.set(t); this.page.set(1); this.load();
     });
@@ -80,7 +85,7 @@ export class PurchasesComponent implements OnInit {
   load() {
     this.loading.set(true);
     this.error.set(null);
-    this.purchases.list({ page: this.page(), pageSize: 15, status: this.status(), search: this.search().trim(), driverId: this.motorista() }).subscribe({
+    this.purchases.list({ page: this.page(), pageSize: 15, status: this.status(), search: this.search().trim(), userId: this.utilizador() }).subscribe({
       next: (r) => { this.result.set(r); this.loading.set(false); },
       error: (e) => { this.error.set(apiErrorMessage(e, 'Não foi possível carregar as compras.')); this.loading.set(false); },
     });
@@ -89,7 +94,7 @@ export class PurchasesComponent implements OnInit {
   setStatus(s: '' | PurchaseStatus) { this.status.set(s); this.page.set(1); this.load(); }
   onSearch(v: string) { this.searchInput.next(v); }
   goTo(p: number) { this.page.set(p); this.load(); }
-  clearDriverFilter() { this.router.navigate([], { queryParams: { motorista: null } }).then(() => this.load()); }
+  clearUserFilter() { this.router.navigate([], { queryParams: { utilizador: null } }).then(() => this.load()); }
 
   open(id: string) {
     this.rejecting.set(false);
@@ -121,18 +126,18 @@ export class PurchasesComponent implements OnInit {
   async approve(p: Purchase) {
     const ok = await this.confirm.ask({
       title: 'Aprovar o comprovativo?',
-      message: `${p.driverName} recebe ${p.package.credits} ${p.package.credits === 1 ? 'crédito' : 'créditos'} (pacote ${p.package.name}, ${formatKz(p.package.price)}). Confirme que o pagamento foi recebido.`,
+      message: `${p.companyName ? 'A empresa ' + p.companyName : p.userName} recebe ${p.package.credits} ${p.package.credits === 1 ? 'crédito' : 'créditos'} (pacote ${p.package.name}, ${formatKz(p.package.price)}). Confirme que o pagamento foi recebido.`,
       confirmLabel: 'Aprovar e somar créditos',
     });
     if (!ok) return;
     this.busy.set(true);
-    this.purchases.approve(p.id).subscribe(this.after(`Aprovado: ${p.package.credits} crédito(s) somados a ${p.driverName}.`));
+    this.purchases.approve(p.id).subscribe(this.after(`Aprovado: ${p.package.credits} crédito(s) somados a ${p.userName}.`));
   }
 
   reject(p: Purchase) {
     if (this.reason().trim().length < 3) return;
     this.busy.set(true);
-    this.purchases.reject(p.id, this.reason().trim()).subscribe(this.after('Comprovativo rejeitado. O motorista pode enviar outro.'));
+    this.purchases.reject(p.id, this.reason().trim()).subscribe(this.after('Comprovativo rejeitado. O utilizador pode enviar outro.'));
   }
 
   async cancel(p: Purchase) {
@@ -155,17 +160,21 @@ export class PurchasesComponent implements OnInit {
   }
 
   openCreate() {
-    this.newDriver.set(this.motorista() ?? '');
+    this.newUser.set(this.utilizador() ?? '');
     this.newPackage.set('');
     this.creating.set(true);
-    this.driversS.all().subscribe({ next: (d) => this.drivers.set(d), error: () => this.drivers.set([]) });
+    this.appUsersS.all().subscribe({ next: (d) => this.users.set(d), error: () => this.users.set([]) });
+    this.buyerType.set('user');
+    this.newCompany.set('');
+    this.companiesS.list({ page: 1, pageSize: 100, status: 'active' }).subscribe({ next: (r) => this.companies.set(r.data), error: () => this.companies.set([]) });
     this.packagesS.list({ page: 1, pageSize: 100, active: true }).subscribe({ next: (r) => this.packages.set(r.data), error: () => this.packages.set([]) });
   }
 
   create() {
-    if (!this.newDriver() || !this.newPackage()) return;
+    const buyer = this.buyerType() === 'company' ? { companyId: this.newCompany() } : { userId: this.newUser() };
+    if (!(buyer.companyId || buyer.userId) || !this.newPackage()) return;
     this.busy.set(true);
-    this.purchases.create(this.newDriver(), this.newPackage()).subscribe({
+    this.purchases.create(buyer, this.newPackage()).subscribe({
       next: ({ data }) => { this.busy.set(false); this.creating.set(false); this.toast.success('Compra registada. Anexe o comprovativo.'); this.load(); this.show(data); },
       error: (e) => { this.busy.set(false); this.toast.error(apiErrorMessage(e)); },
     });

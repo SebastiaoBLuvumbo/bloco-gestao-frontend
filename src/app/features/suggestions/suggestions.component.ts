@@ -11,7 +11,7 @@ import { IconComponent } from '../../shared/components/icon.component';
 import { ModalComponent } from '../../shared/components/modal.component';
 import { PaginationComponent } from '../../shared/components/pagination.component';
 
-/** Sugestões de melhoria da aplicação enviadas pelos motoristas. */
+/** Sugestões de melhoria da aplicação enviadas pelos utilizadores. */
 @Component({
   selector: 'app-suggestions',
   imports: [DatePipe, IconComponent, EmptyStateComponent, ModalComponent, PaginationComponent],
@@ -22,7 +22,7 @@ import { PaginationComponent } from '../../shared/components/pagination.componen
         <div class="segmented" role="group" aria-label="Estado">
           @for (f of filters; track f) { <button type="button" [attr.aria-pressed]="status() === f" (click)="setStatus(f)">{{ f ? labels[f] : 'Todas' }}</button> }
         </div>
-        <p class="hint">Os motoristas enviam sugestões na app. Aprovar significa que a ideia entra nos planos da aplicação.</p>
+        <p class="hint">Os utilizadores enviam sugestões na app. Aprovar significa que a ideia entra nos planos da aplicação.</p>
       </div>
       @if (error()) {
         <app-empty-state icon="alert" title="Não foi possível carregar as sugestões" [message]="error()!"><button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state>
@@ -32,7 +32,7 @@ import { PaginationComponent } from '../../shared/components/pagination.componen
             <li class="card">
               <header>
                 <span class="ico"><app-icon name="lightbulb" [size]="18" /></span>
-                <div><h3>{{ s.title }}</h3><span class="subtle">{{ s.driverName }} · {{ s.createdAt | date: 'dd/MM/y HH:mm' }}</span></div>
+                <div><h3>{{ s.title }}</h3><span class="subtle">{{ s.userName }} · {{ s.createdAt | date: 'dd/MM/y HH:mm' }}</span></div>
                 <span class="tone" [class]="meta[s.status].tone">{{ meta[s.status].label }}</span>
               </header>
               <p class="desc">{{ s.description }}</p>
@@ -48,7 +48,7 @@ import { PaginationComponent } from '../../shared/components/pagination.componen
         </ul>
         @if (result(); as r) {
           @if (r.meta.total === 0) {
-            <app-empty-state [icon]="status() === 'pending' ? 'check' : 'lightbulb'" [title]="status() === 'pending' ? 'Nenhuma sugestão por decidir' : 'Nenhuma sugestão'" message="As ideias dos motoristas para melhorar a aplicação aparecem aqui." />
+            <app-empty-state [icon]="status() === 'pending' ? 'check' : 'lightbulb'" [title]="status() === 'pending' ? 'Nenhuma sugestão por decidir' : 'Nenhuma sugestão'" message="As ideias dos utilizadores para melhorar a aplicação aparecem aqui." />
           } @else { <app-pagination [meta]="r.meta" (pageChange)="goTo($event)" /> }
         }
       }
@@ -57,7 +57,7 @@ import { PaginationComponent } from '../../shared/components/pagination.componen
     @if (deciding(); as d) {
       <app-modal [title]="d.action === 'approve' ? 'Aprovar sugestão' : 'Rejeitar sugestão'" [subtitle]="d.item.title" (closed)="deciding.set(null)">
         <div class="field">
-          <label for="s-text">{{ d.action === 'approve' ? 'Resposta ao motorista (opcional)' : 'Motivo (o motorista vê-o na app)' }}</label>
+          <label for="s-text">{{ d.action === 'approve' ? 'Resposta ao utilizador (opcional)' : 'Motivo (o utilizador vê-o na app)' }}</label>
           <textarea id="s-text" class="textarea" rows="3" maxlength="1000" [value]="text()" (input)="text.set($any($event.target).value)"
                     [placeholder]="d.action === 'approve' ? 'Ex.: obrigado, vamos incluir numa próxima versão' : 'Ex.: já existe uma funcionalidade parecida'"></textarea>
         </div>

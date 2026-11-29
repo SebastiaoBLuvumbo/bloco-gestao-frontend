@@ -8,7 +8,8 @@ export type Status = 'active' | 'inactive';
 export type GestaoRole = 'admin' | 'operator';
 export type Permission =
   | 'dashboard.view' | 'activities.view' | 'buildings.view'
-  | 'drivers.view' | 'drivers.manage' | 'credits.adjust'
+  | 'users.view' | 'users.manage' | 'credits.adjust'
+  | 'companies.view' | 'companies.manage' | 'companies.delete'
   | 'packages.view' | 'packages.manage'
   | 'purchases.view' | 'purchases.create' | 'purchases.validate'
   | 'itineraries.view' | 'itineraries.manage'
@@ -26,12 +27,24 @@ export interface Admin {
   permissions: Permission[];
 }
 
-// ---------- Motoristas ----------
-export interface Driver {
+// ---------- Utilizadores ----------
+export type AppUserKind = 'driver' | 'courier' | 'pedestrian';
+export type Bond = 'individual' | 'company';
+export type Regularity = 'frequent' | 'occasional' | 'constant';
+export type BondStatus = 'accepted' | 'pending' | 'rejected';
+
+/** Utilizador da app: Motorista, Entregador ou Pião. */
+export interface AppUser {
   id: string;
   name: string;
   email: string | null;
   phone: string;
+  kind: AppUserKind;
+  bond: Bond;
+  regularity: Regularity;
+  companyId: string | null;
+  companyName: string | null;
+  bondStatus: BondStatus | null;
   vehiclePlate: string | null;
   status: Status;
   credits: number;
@@ -40,9 +53,42 @@ export interface Driver {
   createdAt: string;
   updatedAt: string;
 }
-export interface DriverPayload { name: string; email: string | null; phone: string; vehiclePlate: string | null }
+export interface AppUserPayload {
+  name: string;
+  email: string | null;
+  phone: string;
+  kind: AppUserKind;
+  regularity: Regularity;
+  vehiclePlate: string | null;
+  bond: Bond;
+  companyId: string | null;
+  bondStatus: BondStatus | null;
+}
+
+// ---------- Empresas ----------
+export type CompanyType = 'transport' | 'delivery';
+export type CompanyStatus = 'pending' | 'active' | 'suspended';
+export interface Company {
+  id: string;
+  name: string;
+  phone: string;
+  nif: string;
+  address: string;
+  type: CompanyType;
+  accountStatus: CompanyStatus;
+  credits: number;
+  ownerUserId: string;
+  ownerName: string;
+  collaborators: { accepted: number; pending: number; rejected: number };
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CompanyPayload { name: string; phone: string; nif: string; address: string; type: CompanyType; accountStatus: CompanyStatus }
+
 export interface CreditTransaction {
   id: string;
+  userId: string | null;
+  companyId: string | null;
   delta: number;
   balanceAfter: number;
   reason: 'purchase' | 'itinerary' | 'refund' | 'adjustment';
@@ -73,14 +119,16 @@ export interface ProofFile {
   fileName: string;
   contentType: string;
   size: number;
-  uploadedBy: 'driver' | 'team';
+  uploadedBy: 'user' | 'team';
   uploadedByName: string;
   uploadedAt: string;
 }
 export interface Purchase {
   id: string;
-  driverId: string;
-  driverName: string;
+  userId: string;
+  userName: string;
+  companyId: string | null;
+  companyName: string | null;
   packageId: string;
   package: { name: string; credits: number; price: number };
   status: PurchaseStatus;
@@ -107,13 +155,16 @@ export interface ItineraryStop {
 export interface Itinerary {
   id: string;
   name: string;
-  driverId: string;
-  driverName: string;
+  userId: string;
+  userName: string;
+  companyId: string | null;
+  companyName: string | null;
+  chargedTo: 'user' | 'company';
   status: ItineraryStatus;
   stops: ItineraryStop[];
   scheduledFor: string | null;
   notes: string | null;
-  source: 'backoffice' | 'app';
+  source: 'backoffice' | 'app' | 'company';
   createdByName: string;
   startedAt: string | null;
   completedAt: string | null;
@@ -122,7 +173,7 @@ export interface Itinerary {
   createdAt: string;
   updatedAt: string;
 }
-export interface ItineraryPayload { name: string; driverId?: string; stops: string[]; scheduledFor: string | null; notes: string | null }
+export interface ItineraryPayload { name: string; userId?: string; stops: string[]; scheduledFor: string | null; notes: string | null }
 
 export interface BuildingRef {
   id: string;
@@ -138,7 +189,8 @@ export interface BlockRef { id: string; code: string; name: string }
 
 // ---------- Dashboard e actividades ----------
 export interface Dashboard {
-  drivers: { total: number; active: number; withCredits: number; creditsAvailable: number };
+  users: { total: number; active: number; withCredits: number; creditsAvailable: number; byKind: Record<AppUserKind, number>; pendingBonds: number };
+  companies: { total: number; pending: number; active: number; creditsAvailable: number };
   packages: { active: number };
   purchases: { awaitingProof: number; pendingValidation: number; approved: number; revenue: number; creditsSold: number; approvedThisMonth: number };
   itineraries: Record<ItineraryStatus, number>;
@@ -152,8 +204,8 @@ export type ComplaintCategory = 'package' | 'itinerary' | 'other';
 export type ComplaintStatus = 'open' | 'in_review' | 'resolved' | 'dismissed';
 export interface Complaint {
   id: string;
-  driverId: string;
-  driverName: string;
+  userId: string;
+  userName: string;
   category: ComplaintCategory;
   subject: string;
   description: string;
@@ -169,7 +221,7 @@ export interface Complaint {
   updatedAt: string;
 }
 export interface ComplaintPayload {
-  driverId?: string;
+  userId?: string;
   category: ComplaintCategory;
   subject: string;
   description: string;
@@ -180,8 +232,8 @@ export interface ComplaintPayload {
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 export interface Suggestion {
   id: string;
-  driverId: string;
-  driverName: string;
+  userId: string;
+  userName: string;
   title: string;
   description: string;
   status: ReviewStatus;
@@ -194,8 +246,8 @@ export interface Suggestion {
 export interface BuildingValues { latitude: number | null; longitude: number | null; floors: number | null }
 export interface Rectification {
   id: string;
-  driverId: string;
-  driverName: string;
+  userId: string;
+  userName: string;
   buildingId: string;
   building: BuildingValues & { name: string; blockCode: string };
   proposed: BuildingValues;
@@ -208,11 +260,11 @@ export interface Rectification {
   createdAt: string;
 }
 
-export type ActivityEntity = 'driver' | 'package' | 'purchase' | 'itinerary' | 'complaint' | 'suggestion' | 'rectification' | 'auth';
+export type ActivityEntity = 'user' | 'company' | 'package' | 'purchase' | 'itinerary' | 'complaint' | 'suggestion' | 'rectification' | 'auth';
 export interface Activity {
   id: string;
   actorName: string;
-  actorKind: 'team' | 'driver';
+  actorKind: 'team' | 'user';
   action: string;
   entityType: ActivityEntity;
   entityId: string | null;

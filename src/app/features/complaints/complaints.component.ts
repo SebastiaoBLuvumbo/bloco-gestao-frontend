@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
-import { Complaint, ComplaintCategory, ComplaintStatus, Driver, Itinerary, Paginated, Purchase } from '../../core/models/api.models';
+import { Complaint, ComplaintCategory, ComplaintStatus, AppUser, Itinerary, Paginated, Purchase } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmService } from '../../core/services/confirm.service';
-import { ComplaintsService, DriversService, ItinerariesService, PurchasesService } from '../../core/services/gestao.service';
+import { ComplaintsService, AppUsersService, ItinerariesService, PurchasesService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
 import { COMPLAINT_CATEGORY, COMPLAINT_STATUS } from '../../core/utils/labels';
@@ -16,7 +16,7 @@ import { ModalComponent } from '../../shared/components/modal.component';
 import { PaginationComponent } from '../../shared/components/pagination.component';
 import { SpinnerComponent } from '../../shared/components/spinner.component';
 
-interface Draft { id: string | null; driverId: string; category: ComplaintCategory; subject: string; description: string; purchaseId: string; itineraryId: string }
+interface Draft { id: string | null; userId: string; category: ComplaintCategory; subject: string; description: string; purchaseId: string; itineraryId: string }
 
 @Component({
   selector: 'app-complaints',
@@ -27,7 +27,7 @@ interface Draft { id: string | null; driverId: string; category: ComplaintCatego
 })
 export class ComplaintsComponent implements OnInit {
   private readonly complaints = inject(ComplaintsService);
-  private readonly driversS = inject(DriversService);
+  private readonly appUsersS = inject(AppUsersService);
   private readonly purchasesS = inject(PurchasesService);
   private readonly itinerariesS = inject(ItinerariesService);
   private readonly toast = inject(ToastService);
@@ -54,9 +54,9 @@ export class ComplaintsComponent implements OnInit {
   protected readonly busy = signal(false);
 
   protected readonly draft = signal<Draft | null>(null);
-  protected readonly drivers = signal<Driver[]>([]);
-  protected readonly driverPurchases = signal<Purchase[]>([]);
-  protected readonly driverItineraries = signal<Itinerary[]>([]);
+  protected readonly users = signal<AppUser[]>([]);
+  protected readonly userPurchases = signal<Purchase[]>([]);
+  protected readonly userItineraries = signal<Itinerary[]>([]);
   protected readonly formError = signal<string | null>(null);
 
   ngOnInit() {
@@ -87,14 +87,14 @@ export class ComplaintsComponent implements OnInit {
     this.complaints.setStatus(c.id, status, this.response().trim() || null).subscribe({
       next: ({ data }) => {
         this.busy.set(false); this.viewing.set(data); this.load();
-        this.toast.success(status === 'in_review' ? 'Reclamação em análise.' : status === 'resolved' ? 'Reclamação resolvida; o motorista vê a resposta na app.' : 'Reclamação fechada sem fundamento.');
+        this.toast.success(status === 'in_review' ? 'Reclamação em análise.' : status === 'resolved' ? 'Reclamação resolvida; o utilizador vê a resposta na app.' : 'Reclamação fechada sem fundamento.');
       },
       error: (e) => { this.busy.set(false); this.toast.error(apiErrorMessage(e)); },
     });
   }
 
   async remove(c: Complaint) {
-    const ok = await this.confirm.ask({ title: 'Eliminar a reclamação?', message: 'Deixa de aparecer na app do motorista. Esta acção é permanente.', confirmLabel: 'Eliminar', danger: true });
+    const ok = await this.confirm.ask({ title: 'Eliminar a reclamação?', message: 'Deixa de aparecer na app do utilizador. Esta acção é permanente.', confirmLabel: 'Eliminar', danger: true });
     if (!ok) return;
     this.complaints.remove(c.id).subscribe({
       next: () => { this.viewing.set(null); this.load(); this.toast.success('Reclamação eliminada.'); },
@@ -105,40 +105,40 @@ export class ComplaintsComponent implements OnInit {
   // ---------- registar / editar ----------
   openCreate() {
     this.formError.set(null);
-    this.draft.set({ id: null, driverId: '', category: 'package', subject: '', description: '', purchaseId: '', itineraryId: '' });
-    this.driversS.list({ page: 1, pageSize: 100 }).subscribe({ next: (r) => this.drivers.set(r.data), error: () => this.drivers.set([]) });
-    this.driverPurchases.set([]); this.driverItineraries.set([]);
+    this.draft.set({ id: null, userId: '', category: 'package', subject: '', description: '', purchaseId: '', itineraryId: '' });
+    this.appUsersS.list({ page: 1, pageSize: 100 }).subscribe({ next: (r) => this.users.set(r.data), error: () => this.users.set([]) });
+    this.userPurchases.set([]); this.userItineraries.set([]);
   }
 
   openEdit(c: Complaint) {
     this.viewing.set(null);
     this.formError.set(null);
-    this.draft.set({ id: c.id, driverId: c.driverId, category: c.category, subject: c.subject, description: c.description, purchaseId: c.purchaseId ?? '', itineraryId: c.itineraryId ?? '' });
-    this.editingDriverName.set(c.driverName);
-    this.loadDriverRefs(c.driverId);
+    this.draft.set({ id: c.id, userId: c.userId, category: c.category, subject: c.subject, description: c.description, purchaseId: c.purchaseId ?? '', itineraryId: c.itineraryId ?? '' });
+    this.editingUserName.set(c.userName);
+    this.loadUserRefs(c.userId);
   }
-  protected readonly editingDriverName = signal('');
+  protected readonly editingUserName = signal('');
 
   patch(p: Partial<Draft>) {
     this.draft.update((d) => (d ? { ...d, ...p } : d));
-    if (p.driverId !== undefined) {
+    if (p.userId !== undefined) {
       this.draft.update((d) => (d ? { ...d, purchaseId: '', itineraryId: '' } : d));
-      this.loadDriverRefs(p.driverId);
+      this.loadUserRefs(p.userId);
     }
   }
 
-  private loadDriverRefs(driverId: string) {
-    if (!driverId) { this.driverPurchases.set([]); this.driverItineraries.set([]); return; }
-    this.purchasesS.list({ driverId, page: 1, pageSize: 20 }).subscribe({ next: (r) => this.driverPurchases.set(r.data), error: () => this.driverPurchases.set([]) });
-    this.itinerariesS.list({ driverId, page: 1, pageSize: 20 }).subscribe({ next: (r) => this.driverItineraries.set(r.data), error: () => this.driverItineraries.set([]) });
+  private loadUserRefs(userId: string) {
+    if (!userId) { this.userPurchases.set([]); this.userItineraries.set([]); return; }
+    this.purchasesS.list({ userId, page: 1, pageSize: 20 }).subscribe({ next: (r) => this.userPurchases.set(r.data), error: () => this.userPurchases.set([]) });
+    this.itinerariesS.list({ userId, page: 1, pageSize: 20 }).subscribe({ next: (r) => this.userItineraries.set(r.data), error: () => this.userItineraries.set([]) });
   }
 
-  driverName(_id: string) { return this.editingDriverName(); }
+  userName(_id: string) { return this.editingUserName(); }
 
   save() {
     const d = this.draft();
     if (!d) return;
-    if (!d.id && !d.driverId) return this.formError.set('Escolha o motorista.');
+    if (!d.id && !d.userId) return this.formError.set('Escolha o utilizador.');
     if (d.subject.trim().length < 3) return this.formError.set('Escreva o assunto (mínimo 3 caracteres).');
     if (d.description.trim().length < 5) return this.formError.set('Descreva a reclamação (mínimo 5 caracteres).');
     const body = {
@@ -147,7 +147,7 @@ export class ComplaintsComponent implements OnInit {
       itineraryId: d.category === 'itinerary' && d.itineraryId ? d.itineraryId : null,
     };
     this.busy.set(true);
-    (d.id ? this.complaints.update(d.id, body) : this.complaints.create({ ...body, driverId: d.driverId })).subscribe({
+    (d.id ? this.complaints.update(d.id, body) : this.complaints.create({ ...body, userId: d.userId })).subscribe({
       next: ({ data }) => { this.busy.set(false); this.draft.set(null); this.load(); this.open(data); this.toast.success(d.id ? 'Reclamação actualizada.' : 'Reclamação registada.'); },
       error: (e) => { this.busy.set(false); this.formError.set(apiErrorMessage(e)); },
     });

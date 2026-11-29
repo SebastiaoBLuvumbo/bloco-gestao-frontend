@@ -1,5 +1,5 @@
 <div class="toolbar-row">
-  <p class="muted">Pacotes de itinerários que os motoristas compram na app. Só os pacotes activos aparecem para compra.</p>
+  <p class="muted">Pacotes de itinerários que os utilizadores compram na app. Só os pacotes activos aparecem para compra.</p>
   @if (auth.can('packages.manage')) {
     <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo pacote</button>
   }
@@ -36,7 +36,7 @@
       }
     </div>
   } @else {
-    <div class="panel"><app-empty-state icon="package" title="Ainda não há pacotes" message="Crie os pacotes de itinerários que os motoristas vão comprar na app.">
+    <div class="panel"><app-empty-state icon="package" title="Ainda não há pacotes" message="Crie os pacotes de itinerários que os utilizadores vão comprar na app.">
       @if (auth.can('packages.manage')) { <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo pacote</button> }
     </app-empty-state></div>
   }
