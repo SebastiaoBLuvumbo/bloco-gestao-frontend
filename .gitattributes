@@ -1,0 +1,3 @@
+# Scripts de shell sempre com fim de linha LF, também quando o repositório é clonado no Windows:
+# com CRLF o Git Bash não consegue correr o deploy-windows.sh.
+*.sh text eol=lf

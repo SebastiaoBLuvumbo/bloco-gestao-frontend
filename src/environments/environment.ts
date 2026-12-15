@@ -1,7 +1,7 @@
 export const environment = {
   production: true,
   // Endereço público da API da Gestão (ex.: https://bloco-gestao-api.onrender.com/api)
-  apiUrl: 'https://localiza-bo-api.yugagents.ao/api',
+  apiUrl: '/api',
   /**
    * Firebase Authentication — o MESMO projecto do sistema de Levantamentos.
    * Firebase Console → Definições do projecto → Geral → As suas apps → App Web → Configuração.
