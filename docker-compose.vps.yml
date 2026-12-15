@@ -1,0 +1,37 @@
+# Stack do frontend da Gestão (localiza_bo) na VPS: Docker Swarm + Traefik.
+# Publicado em https://localiza-bo.yugagents.ao, à frente a Cloudflare (proxy ligado).
+# O nginx reencaminha /api para a localiza_bo_api (stack localiza_bo, ver ../localiza_bo_api).
+# Não se corre à mão: usa ./deploy.sh (constrói a imagem na VPS e põe a versão na linha "image:").
+
+services:
+  web:
+    image: localiza-bo-web:latest
+    environment:
+      API_UPSTREAM: http://localiza_bo_api:3001
+    networks:
+      - vpsnet
+    deploy:
+      replicas: 1
+      update_config:
+        order: start-first
+        failure_action: rollback
+      rollback_config:
+        order: start-first
+      restart_policy:
+        condition: any
+        delay: 5s
+      resources:
+        limits:
+          memory: 128M
+      labels:
+        - traefik.enable=true
+        - traefik.swarm.network=vpsnet
+        - traefik.http.routers.localiza_bo_web.rule=Host(`localiza-bo.yugagents.ao`)
+        - traefik.http.routers.localiza_bo_web.entrypoints=websecure
+        - traefik.http.routers.localiza_bo_web.tls.certresolver=letsencryptresolver
+        - traefik.http.services.localiza_bo_web.loadbalancer.server.port=80
+
+networks:
+  vpsnet:
+    external: true
+    name: vpsnet

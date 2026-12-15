@@ -1,0 +1,13 @@
+node_modules
+dist
+.angular
+.vscode
+.git
+.DS_Store
+*.log
+*.md
+*.code-workspace
+deploy.sh
+docker-compose*.yml
+.deploy.yml
+vercel.json
