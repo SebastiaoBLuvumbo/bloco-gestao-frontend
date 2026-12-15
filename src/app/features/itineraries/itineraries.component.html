@@ -23,19 +23,20 @@
       <table class="data" [class.loading]="loading() && result()">
         <thead><tr>
           <th scope="col">Itinerário</th><th scope="col">Utilizador</th><th scope="col">Paragens</th>
-          <th scope="col">Estado</th><th scope="col">Agendado</th><th scope="col">Criado</th>
+          <th scope="col" class="right">Créditos</th><th scope="col">Estado</th><th scope="col">Agendado</th><th scope="col">Criado</th>
           <th scope="col" class="actions"><span class="sr-only">Acções</span></th>
         </tr></thead>
         <tbody>
           @for (it of result()?.data ?? []; track it.id) {
             <tr>
-              <td><button type="button" class="link-btn" (click)="open(it)">{{ it.name }}</button><span class="sub">{{ it.source === 'app' ? 'criado na app' : it.source === 'company' ? 'atribuído pela empresa' : 'por ' + it.createdByName }}</span></td>
+              <td><button type="button" class="link-btn" (click)="open(it)">{{ it.name }}</button><span class="sub">{{ it.source === 'app' ? 'criado na app' : it.source === 'company' ? 'atribuído pela empresa' : 'por ' + it.createdByName }}@if (tripSummary(it); as ts) { · {{ ts }} }</span></td>
               <td>{{ it.userName }}@if (it.chargedTo === 'company') { <span class="sub">pago por {{ it.companyName }}</span> }</td>
               <td class="nowrap">
                 <span class="num">{{ it.stops.length }}</span>
                 @if (it.status !== 'planned') { <span class="subtle"> ({{ visited(it) }} visitadas)</span> }
                 <span class="sub">{{ it.stops[0]?.name }}@if (it.stops.length > 1) { → {{ it.stops[it.stops.length - 1].name }} }</span>
               </td>
+              <td class="right num" [class.muted]="!it.creditsUsed">{{ it.creditsUsed }}</td>
               <td><span class="tone" [class]="statusMeta[it.status].tone">{{ statusMeta[it.status].label }}</span></td>
               <td class="muted nowrap">{{ it.scheduledFor ? (it.scheduledFor | date: 'dd/MM/y HH:mm') : '—' }}</td>
               <td class="muted nowrap">{{ it.createdAt | date: 'dd/MM/y' }}</td>
@@ -61,6 +62,15 @@
       @if (it.creditRefunded) { <span class="subtle">· crédito devolvido</span> }
       @if (it.scheduledFor) { <span class="subtle">agendado para {{ it.scheduledFor | date: "d 'de' MMM, HH:mm" }}</span> }
     </div>
+    <dl class="facts">
+      <div><dt><app-icon [name]="'route'" [size]="15" /> Tipo</dt><dd>{{ it.trip ? 'Itinerário ' + (tripMode(it.trip.mode) ?? 'calculado na app') : it.stops.length + (it.stops.length === 1 ? ' paragem' : ' paragens') }}</dd></div>
+      <div><dt>Começou em</dt><dd>{{ it.startedAt ? (it.startedAt | date: 'dd/MM/y HH:mm') : 'Ainda não começou' }}</dd></div>
+      @if (it.trip) {
+        <div><dt>Distância</dt><dd>{{ distance(it.trip.distanceMeters) }}</dd></div>
+        <div><dt>Duração estimada</dt><dd>{{ duration(it.trip.durationSeconds) }}</dd></div>
+      }
+      <div><dt>Créditos usados</dt><dd>{{ credits(it) }}@if (it.creditRefunded) { <span class="subtle"> (devolvido)</span> }</dd></div>
+    </dl>
     <div class="layout">
       <section>
         <app-route-map [stops]="it.stops" />
@@ -71,12 +81,12 @@
         <h3 class="sub">Viagem</h3>
         <ol class="timeline">
           <li><strong>Criado</strong><span class="subtle">{{ it.createdByName }}, {{ it.createdAt | date: 'dd/MM/y HH:mm' }}</span></li>
-          @if (it.startedAt) { <li data-type="start"><strong>Início</strong><span class="subtle">{{ it.startedAt | date: 'dd/MM/y HH:mm' }}</span></li> }
+          @if (it.startedAt && !it.trip) { <li data-type="start"><strong>Início</strong><span class="subtle">{{ it.startedAt | date: 'dd/MM/y HH:mm' }}</span></li> }
           @for (s of it.stops; track s.buildingId; let i = $index) {
             <li [attr.data-type]="s.arrivedAt ? 'arrived' : 'pending'">
-              <strong>{{ i + 1 }}. {{ s.name }} <span class="subtle">Bloco {{ s.blockCode }}</span></strong>
+              <strong>{{ i + 1 }}. {{ s.name }} @if (s.blockCode && s.blockCode !== '—') { <span class="subtle">Bloco {{ s.blockCode }}</span> }</strong>
               <span class="subtle">
-                @if (s.arrivedAt) { Chegada às {{ s.arrivedAt | date: 'HH:mm' }} } @else { {{ it.status === 'planned' || it.status === 'in_progress' ? 'Por visitar' : 'Não visitada' }} }
+                @if (s.arrivedAt) { Chegada às {{ s.arrivedAt | date: 'HH:mm' }} } @else if (it.trip) { Destino } @else { {{ it.status === 'planned' || it.status === 'in_progress' ? 'Por visitar' : 'Não visitada' }} }
                 · <a [href]="mapsLink(s.latitude, s.longitude)" target="_blank" rel="noopener">mapa</a>
               </span>
             </li>

@@ -18,6 +18,19 @@ export const ITINERARY_STATUS: Record<ItineraryStatus, { label: string; tone: 'i
   cancelled: { label: 'Cancelado', tone: 'muted' },
 };
 
+/** Modo de deslocação das rotas da app: "de carro", "a pé"... */
+export const TRIP_MODE: Record<string, string> = { drive: 'de carro', walk: 'a pé', bicycle: 'de bicicleta', two_wheeler: 'de mota', transit: 'de transportes' };
+export const tripMode = (mode: string | null | undefined) => (mode ? TRIP_MODE[mode] ?? null : null);
+/** "2,7 km" ou "850 m" */
+export const formatDistance = (m: number | null | undefined) =>
+  m == null ? '—' : m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m)} m`;
+/** "9 min" ou "1 h 05 min" */
+export const formatDuration = (s: number | null | undefined) => {
+  if (s == null) return '—';
+  const min = Math.max(1, Math.round(s / 60));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+};
+
 export const CREDIT_REASON: Record<string, string> = {
   purchase: 'Compra de pacote', itinerary: 'Itinerário', refund: 'Devolução', adjustment: 'Ajuste manual',
 };

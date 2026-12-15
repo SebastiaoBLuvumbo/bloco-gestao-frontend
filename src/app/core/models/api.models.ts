@@ -170,6 +170,10 @@ export interface Itinerary {
   completedAt: string | null;
   cancelledAt: string | null;
   creditRefunded: boolean;
+  /** Créditos gastos (0 se o crédito foi devolvido). */
+  creditsUsed: number;
+  /** Só nas rotas calculadas na app. */
+  trip: { mode: string | null; distanceMeters: number | null; durationSeconds: number | null } | null;
   createdAt: string;
   updatedAt: string;
 }
