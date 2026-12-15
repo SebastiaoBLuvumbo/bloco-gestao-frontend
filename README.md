@@ -5,8 +5,17 @@ Compras e comprovativos, Pacotes, Reclamações, Sugestões, Retificações de e
 
 ```bash
 npm install
-npm start     # http://localhost:4300 (API em http://localhost:3001/api)
+npm start            # http://localhost:4300 com a API local (http://localhost:3001/api)
+npm run start:prod   # http://localhost:4300 com a API de produção (dados reais)
 ```
+Ambientes (não é preciso comentar linhas, escolhe-se pelo comando):
+
+| Ficheiro | API | Usado por |
+| --- | --- | --- |
+| `environment.development.ts` | local | `npm start` / `npm run start:dev` |
+| `environment.production.ts` | de produção | `npm run start:prod` |
+| `environment.ts` | `/api` (atrás do nginx) | `ng build` do deploy; não mudar |
+
 Configuração em `src/environments/`: `apiUrl` da API da Gestão e o bloco `firebase` (o mesmo
 projecto do Levantamento). Na Vercel: projecto novo a partir deste repositório; o `vercel.json`
 encaminha todas as rotas para o Angular. Acrescente o domínio em Firebase → Authentication →
