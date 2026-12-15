@@ -1,0 +1,63 @@
+# nginx do frontend da Gestão (localiza_bo) na VPS.
+# Serve o Angular compilado e reencaminha /api para a localiza_bo_api pela rede interna
+# (por isso o environment.apiUrl é só "/api" e não há CORS).
+# ${API_UPSTREAM} é preenchido no arranque pela imagem oficial do nginx (envsubst).
+
+map $uri $cache_control {
+    "~*-[A-Za-z0-9_-]{8}\.(js|css)$"  "public, max-age=31536000, immutable";
+    "~*\.woff2?$"                 "public, max-age=31536000, immutable";
+    default                       "no-cache";
+}
+
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+    absolute_redirect off;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript application/json image/svg+xml text/plain;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header X-Frame-Options SAMEORIGIN always;
+
+    # DNS interno do Docker: o endereço da API é resolvido a cada pedido, por isso o
+    # nginx arranca mesmo que a API ainda não esteja a correr (dá 502 até ela existir).
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api_upstream "${API_UPSTREAM}";
+
+    # ^~: os pedidos /api nunca caem na regra dos ficheiros estáticos abaixo.
+    location ^~ /api/ {
+        proxy_pass $api_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        # Comprovativos de pagamento (PROOF_MAX_MB na API, 10 MB por omissão)
+        client_max_body_size 20m;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+
+    # Ficheiros em falta (por exemplo um chunk de uma versão antiga) dão 404, não o index.html.
+    location ~* \.(js|css|map|json|png|jpe?g|gif|svg|ico|webp|woff2?|txt)$ {
+        add_header Cache-Control $cache_control always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        try_files $uri =404;
+    }
+
+    location / {
+        add_header Cache-Control $cache_control always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        try_files $uri $uri/ /index.html;
+    }
+}
