@@ -17,6 +17,7 @@ const TYPES: { value: '' | ActivityEntity; label: string }[] = [
   { value: 'user', label: 'Utilizadores' },
   { value: 'company', label: 'Empresas' },
   { value: 'package', label: 'Pacotes' },
+  { value: 'bank', label: 'Bancos' },
   { value: 'complaint', label: 'Reclamações' },
   { value: 'suggestion', label: 'Sugestões' },
   { value: 'rectification', label: 'Retificações' },
@@ -24,7 +25,7 @@ const TYPES: { value: '' | ActivityEntity; label: string }[] = [
 ];
 
 const TYPE_ICON: Record<ActivityEntity, IconName> = {
-  purchase: 'receipt', itinerary: 'route', user: 'car', company: 'building', package: 'package', complaint: 'alert', suggestion: 'lightbulb', rectification: 'building', auth: 'logout',
+  purchase: 'receipt', itinerary: 'route', user: 'car', company: 'building', package: 'package', bank: 'bank', complaint: 'alert', suggestion: 'lightbulb', rectification: 'building', auth: 'logout',
 };
 
 @Component({

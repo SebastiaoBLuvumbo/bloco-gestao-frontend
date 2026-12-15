@@ -11,6 +11,7 @@ export type Permission =
   | 'users.view' | 'users.manage' | 'credits.adjust'
   | 'companies.view' | 'companies.manage' | 'companies.delete'
   | 'packages.view' | 'packages.manage'
+  | 'banks.view' | 'banks.manage'
   | 'purchases.view' | 'purchases.create' | 'purchases.validate'
   | 'itineraries.view' | 'itineraries.manage'
   | 'complaints.view' | 'complaints.manage' | 'complaints.delete'
@@ -111,6 +112,23 @@ export interface Package {
   updatedAt: string;
 }
 export interface PackagePayload { name: string; description: string | null; credits: number; price: number; active: boolean }
+
+// ---------- Bancos ----------
+/** Conta bancária que recebe os pagamentos dos pacotes (as activas aparecem na app). */
+export interface Bank {
+  id: string;
+  name: string;
+  accountHolder: string;
+  accountNumber: string;
+  /** Sem espaços e em maiúsculas. */
+  iban: string;
+  swift: string | null;
+  notes: string | null;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface BankPayload { name: string; accountHolder: string; accountNumber: string; iban: string; swift: string | null; notes: string | null; active: boolean }
 
 // ---------- Compras ----------
 export type PurchaseStatus = 'awaiting_proof' | 'pending_validation' | 'approved' | 'rejected' | 'cancelled';
@@ -264,7 +282,7 @@ export interface Rectification {
   createdAt: string;
 }
 
-export type ActivityEntity = 'user' | 'company' | 'package' | 'purchase' | 'itinerary' | 'complaint' | 'suggestion' | 'rectification' | 'auth';
+export type ActivityEntity = 'user' | 'company' | 'package' | 'bank' | 'purchase' | 'itinerary' | 'complaint' | 'suggestion' | 'rectification' | 'auth';
 export interface Activity {
   id: string;
   actorName: string;

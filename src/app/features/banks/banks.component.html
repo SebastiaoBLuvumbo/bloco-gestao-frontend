@@ -1,0 +1,102 @@
+<section class="panel">
+  <div class="toolbar">
+    <div class="segmented" role="group" aria-label="Estado do banco">
+      @for (f of filters; track f.value) { <button type="button" [attr.aria-pressed]="active() === f.value" (click)="setActiveFilter(f.value)">{{ f.label }}</button> }
+    </div>
+    <label class="search"><span class="sr-only">Pesquisar bancos</span><app-icon name="search" [size]="16" />
+      <input class="input" type="search" placeholder="Banco, titular, n.º de conta ou IBAN" (input)="onSearch($any($event.target).value)" /></label>
+    <span class="spacer"></span>
+    @if (auth.can('banks.manage')) {
+      <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo banco</button>
+    }
+  </div>
+
+  @if (error()) {
+    <app-empty-state icon="alert" title="Não foi possível carregar os bancos" [message]="error()!"><button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state>
+  } @else if (list(); as banks) {
+    @if (banks.length) {
+      <div class="table-wrap">
+        <table class="data" [class.loading]="loading()">
+          <thead><tr>
+            <th scope="col">Banco</th><th scope="col">Titular</th><th scope="col">N.º de conta</th><th scope="col">IBAN</th><th scope="col">Estado</th>
+            <th scope="col" class="actions"><span class="sr-only">Acções</span></th>
+          </tr></thead>
+          <tbody>
+            @for (b of banks; track b.id) {
+              <tr [class.off]="!b.active">
+                <td><strong class="bank-name">{{ b.name }}</strong>@if (b.swift) { <span class="sub">SWIFT {{ b.swift }}</span> }</td>
+                <td>{{ b.accountHolder }}@if (b.notes) { <span class="sub notes">{{ b.notes }}</span> }</td>
+                <td class="num nowrap">{{ b.accountNumber }}</td>
+                <td class="num nowrap">{{ iban(b.iban) }}
+                  <button type="button" class="icon-btn sm" (click)="copyIban(b)" [attr.aria-label]="'Copiar o IBAN de ' + b.name" title="Copiar IBAN"><app-icon name="file" [size]="14" /></button></td>
+                <td><span class="tone" [class.ok]="b.active">{{ b.active ? 'Activo' : 'Desactivado' }}</span></td>
+                <td class="actions">
+                  @if (auth.can('banks.manage')) {
+                    <button type="button" class="icon-btn" (click)="toggle(b)" [attr.aria-label]="(b.active ? 'Desactivar ' : 'Activar ') + b.name" [title]="b.active ? 'Desactivar (esconder da app)' : 'Activar (mostrar na app)'"><app-icon name="power" [size]="16" /></button>
+                    <button type="button" class="icon-btn" (click)="open(b)" [attr.aria-label]="'Editar ' + b.name" title="Editar"><app-icon name="edit" [size]="16" /></button>
+                    <button type="button" class="icon-btn danger" (click)="remove(b)" [attr.aria-label]="'Eliminar ' + b.name" title="Eliminar"><app-icon name="trash" [size]="16" /></button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (filtered()) {
+      <app-empty-state icon="search" title="Nenhum banco encontrado" message="Não há bancos que correspondam à pesquisa ou ao filtro." />
+    } @else {
+      <app-empty-state icon="bank" title="Ainda não há bancos" message="Registe as contas bancárias que recebem os pagamentos dos pacotes. As contas activas são mostradas na app.">
+        @if (auth.can('banks.manage')) { <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo banco</button> }
+      </app-empty-state>
+    }
+  } @else {
+    <div style="padding: 24px"><span class="skeleton" style="width: 40%"></span></div>
+  }
+</section>
+
+@if (editing() !== undefined) {
+  <app-modal [title]="editing() ? 'Editar banco' : 'Novo banco'" subtitle="Conta que recebe os pagamentos dos pacotes. Confirme o IBAN antes de guardar." (closed)="editing.set(undefined)">
+    <form id="bank-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (formError()) { <div class="form-alert" role="alert"><app-icon name="alert" [size]="16" /><span>{{ formError() }}</span></div> }
+      <div class="form-row">
+        <div class="field">
+          <label for="b-name">Banco</label>
+          <input id="b-name" class="input" formControlName="name" placeholder="Ex.: BAI" [class.invalid]="fieldError(form.controls.name)" />
+          @if (fieldError(form.controls.name); as m) { <span class="field-error">{{ m }}</span> }
+        </div>
+        <div class="field">
+          <label for="b-holder">Titular da conta</label>
+          <input id="b-holder" class="input" formControlName="accountHolder" placeholder="Nome em que a conta está registada" [class.invalid]="fieldError(form.controls.accountHolder)" />
+          @if (fieldError(form.controls.accountHolder); as m) { <span class="field-error">{{ m }}</span> }
+        </div>
+      </div>
+      <div class="field">
+        <label for="b-iban">IBAN</label>
+        <input id="b-iban" class="input num" formControlName="iban" placeholder="AO06 0000 0000 0000 0000 0000 0" autocomplete="off" spellcheck="false" [class.invalid]="fieldError(form.controls.iban)" />
+        @if (fieldError(form.controls.iban); as m) { <span class="field-error">{{ m === 'Formato inválido.' ? 'IBAN inválido: 2 letras do país, 2 dígitos e o resto do número (ex.: AO06 seguido de 21 dígitos).' : m }}</span> }
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="b-account">N.º de conta</label>
+          <input id="b-account" class="input num" formControlName="accountNumber" autocomplete="off" [class.invalid]="fieldError(form.controls.accountNumber)" />
+          @if (fieldError(form.controls.accountNumber); as m) { <span class="field-error">{{ m === 'Formato inválido.' ? '4 a 40 caracteres: dígitos, letras, espaços, pontos ou hífenes.' : m }}</span> }
+        </div>
+        <div class="field">
+          <label for="b-swift">SWIFT/BIC <span class="optional">(opcional)</span></label>
+          <input id="b-swift" class="input num" formControlName="swift" autocomplete="off" spellcheck="false" [class.invalid]="fieldError(form.controls.swift)" />
+          @if (fieldError(form.controls.swift); as m) { <span class="field-error">{{ m === 'Formato inválido.' ? 'O SWIFT tem 8 ou 11 letras ou dígitos.' : m }}</span> }
+        </div>
+      </div>
+      <div class="field">
+        <label for="b-notes">Instruções de pagamento <span class="optional">(opcional, aparece na app)</span></label>
+        <textarea id="b-notes" class="textarea" rows="2" formControlName="notes" placeholder="Ex.: indique o seu número de telefone no descritivo da transferência."></textarea>
+        @if (fieldError(form.controls.notes); as m) { <span class="field-error">{{ m }}</span> }
+      </div>
+      <label class="check"><input type="checkbox" formControlName="active" /> Activo (visível na app como conta para pagamento)</label>
+    </form>
+    <div modal-footer class="modal-actions">
+      <button type="button" class="btn btn-ghost" (click)="editing.set(undefined)">Cancelar</button>
+      <button type="submit" form="bank-form" class="btn btn-primary" [disabled]="saving()">@if (saving()) { <app-spinner [size]="14" /> } {{ editing() ? 'Guardar' : 'Registar banco' }}</button>
+    </div>
+  </app-modal>
+}

@@ -40,6 +40,7 @@ export class ShellComponent implements OnInit {
     { label: 'Itinerários', path: '/itinerarios', icon: 'route', permission: 'itineraries.view' },
     { label: 'Compras', path: '/compras', icon: 'receipt', permission: 'purchases.view' },
     { label: 'Pacotes', path: '/pacotes', icon: 'package', permission: 'packages.view' },
+    { label: 'Bancos', path: '/bancos', icon: 'bank', permission: 'banks.view' },
     { label: 'Reclamações', path: '/reclamacoes', icon: 'message', permission: 'complaints.view' },
     { label: 'Sugestões', path: '/sugestoes', icon: 'lightbulb', permission: 'suggestions.view' },
     { label: 'Retificações', path: '/retificacoes', icon: 'pin', permission: 'rectifications.view' },
