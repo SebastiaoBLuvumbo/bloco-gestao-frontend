@@ -91,7 +91,7 @@ export interface CreditTransaction {
   companyId: string | null;
   delta: number;
   balanceAfter: number;
-  reason: 'purchase' | 'itinerary' | 'refund' | 'adjustment';
+  reason: 'purchase' | 'itinerary' | 'refund' | 'adjustment' | 'bonus';
   refId: string | null;
   note: string | null;
   byName: string;
