@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -9,6 +9,7 @@ import { ConfirmService } from '../../core/services/confirm.service';
 import { ComplaintsService, AppUsersService, ItinerariesService, PurchasesService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
+import { statusQuery } from '../../core/utils/status-query';
 import { COMPLAINT_CATEGORY, COMPLAINT_STATUS } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { IconComponent } from '../../shared/components/icon.component';
@@ -45,6 +46,9 @@ export class ComplaintsComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly page = signal(1);
   protected readonly status = signal<'' | ComplaintStatus>('open');
+  /** ?status=<estado> abre a lista já filtrada (ex.: a partir do sino de notificações). */
+  readonly statusParam = input<string | undefined>(undefined, { alias: 'status' });
+  private readonly statusFromUrl = statusQuery(this.statusParam, this.filters, this.status, (s) => this.setStatus(s));
   protected readonly category = signal<'' | ComplaintCategory>('');
   protected readonly search = signal('');
   private readonly searchInput = new Subject<string>();
@@ -60,6 +64,8 @@ export class ComplaintsComponent implements OnInit {
   protected readonly formError = signal<string | null>(null);
 
   ngOnInit() {
+    const requested = this.statusFromUrl.initial();
+    if (requested) this.status.set(requested);
     this.searchInput.pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef)).subscribe((t) => {
       this.search.set(t); this.page.set(1); this.load();
     });
@@ -75,7 +81,7 @@ export class ComplaintsComponent implements OnInit {
     });
   }
 
-  setStatus(s: '' | ComplaintStatus) { this.status.set(s); this.page.set(1); this.load(); }
+  setStatus(s: '' | ComplaintStatus) { this.status.set(s); this.page.set(1); this.load(); this.statusFromUrl.release(s); }
   setCategory(c: string) { this.category.set(c as '' | ComplaintCategory); this.page.set(1); this.load(); }
   onSearch(v: string) { this.searchInput.next(v); }
   goTo(p: number) { this.page.set(p); this.load(); }

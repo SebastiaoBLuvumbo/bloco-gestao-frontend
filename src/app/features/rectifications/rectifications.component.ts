@@ -1,11 +1,12 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Paginated, Rectification, ReviewStatus } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { RectificationsService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
+import { statusQuery } from '../../core/utils/status-query';
 import { REVIEW_STATUS, distanceMeters, mapsLink } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { IconComponent } from '../../shared/components/icon.component';
@@ -37,6 +38,9 @@ export class RectificationsComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly page = signal(1);
   protected readonly status = signal<'' | ReviewStatus>('pending');
+  /** ?status=<estado> abre a lista já filtrada (ex.: a partir do sino de notificações). */
+  readonly statusParam = input<string | undefined>(undefined, { alias: 'status' });
+  private readonly statusFromUrl = statusQuery(this.statusParam, this.filters, this.status, (s) => this.setStatus(s));
 
   protected readonly viewing = signal<Rectification | null>(null);
   protected readonly lat = signal('');
@@ -57,7 +61,11 @@ export class RectificationsComponent implements OnInit {
     return out;
   });
 
-  ngOnInit() { this.load(); }
+  ngOnInit() {
+    const requested = this.statusFromUrl.initial();
+    if (requested) this.status.set(requested);
+    this.load();
+  }
 
   load() {
     this.loading.set(true);
@@ -67,7 +75,7 @@ export class RectificationsComponent implements OnInit {
     });
   }
 
-  setStatus(s: '' | ReviewStatus) { this.status.set(s); this.page.set(1); this.load(); }
+  setStatus(s: '' | ReviewStatus) { this.status.set(s); this.page.set(1); this.load(); this.statusFromUrl.release(s); }
   goTo(p: number) { this.page.set(p); this.load(); }
 
   open(r: Rectification) {

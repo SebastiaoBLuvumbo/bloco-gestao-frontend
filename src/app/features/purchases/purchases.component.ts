@@ -9,6 +9,7 @@ import { ConfirmService } from '../../core/services/confirm.service';
 import { AppUsersService, CompaniesService, PackagesService, PurchasesService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
+import { statusQuery } from '../../core/utils/status-query';
 import { PURCHASE_STATUS, formatKz } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { IconComponent } from '../../shared/components/icon.component';
@@ -52,6 +53,9 @@ export class PurchasesComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly page = signal(1);
   protected readonly status = signal<'' | PurchaseStatus>('pending_validation');
+  /** ?status=<estado> abre a lista já filtrada (ex.: a partir do sino de notificações). */
+  readonly statusParam = input<string | undefined>(undefined, { alias: 'status' });
+  private readonly statusFromUrl = statusQuery(this.statusParam, this.filters, this.status, (s) => this.setStatus(s));
   protected readonly search = signal('');
   private readonly searchInput = new Subject<string>();
 
@@ -75,6 +79,8 @@ export class PurchasesComponent implements OnInit {
 
   ngOnInit() {
     if (this.utilizador()) this.status.set('');
+    const requested = this.statusFromUrl.initial();
+    if (requested) this.status.set(requested);
     this.searchInput.pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef)).subscribe((t) => {
       this.search.set(t); this.page.set(1); this.load();
     });
@@ -91,7 +97,7 @@ export class PurchasesComponent implements OnInit {
     });
   }
 
-  setStatus(s: '' | PurchaseStatus) { this.status.set(s); this.page.set(1); this.load(); }
+  setStatus(s: '' | PurchaseStatus) { this.status.set(s); this.page.set(1); this.load(); this.statusFromUrl.release(s); }
   onSearch(v: string) { this.searchInput.next(v); }
   goTo(p: number) { this.page.set(p); this.load(); }
   clearUserFilter() { this.router.navigate([], { queryParams: { utilizador: null } }).then(() => this.load()); }

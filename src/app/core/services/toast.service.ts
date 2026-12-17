@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-export type ToastKind = 'success' | 'error';
+export type ToastKind = 'success' | 'error' | 'info';
 
 export interface Toast {
   id: number;
@@ -19,6 +19,11 @@ export class ToastService {
 
   error(message: string) {
     this.push('error', message, 6000);
+  }
+
+  /** Aviso neutro (ex.: chegou um pedido novo para decidir). */
+  info(message: string) {
+    this.push('info', message, 6000);
   }
 
   dismiss(id: number) {

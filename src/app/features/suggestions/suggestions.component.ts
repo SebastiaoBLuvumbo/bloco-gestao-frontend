@@ -1,10 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import { Paginated, ReviewStatus, Suggestion } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { SuggestionsService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
+import { statusQuery } from '../../core/utils/status-query';
 import { REVIEW_STATUS } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { IconComponent } from '../../shared/components/icon.component';
@@ -96,11 +97,18 @@ export class SuggestionsComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly page = signal(1);
   protected readonly status = signal<'' | ReviewStatus>('pending');
+  /** ?status=<estado> abre a lista já filtrada (ex.: a partir do sino de notificações). */
+  readonly statusParam = input<string | undefined>(undefined, { alias: 'status' });
+  private readonly statusFromUrl = statusQuery(this.statusParam, this.filters, this.status, (s) => this.setStatus(s));
   protected readonly deciding = signal<{ item: Suggestion; action: 'approve' | 'reject' } | null>(null);
   protected readonly text = signal('');
   protected readonly busy = signal(false);
 
-  ngOnInit() { this.load(); }
+  ngOnInit() {
+    const requested = this.statusFromUrl.initial();
+    if (requested) this.status.set(requested);
+    this.load();
+  }
 
   load() {
     this.loading.set(true);
@@ -110,7 +118,7 @@ export class SuggestionsComponent implements OnInit {
     });
   }
 
-  setStatus(s: '' | ReviewStatus) { this.status.set(s); this.page.set(1); this.load(); }
+  setStatus(s: '' | ReviewStatus) { this.status.set(s); this.page.set(1); this.load(); this.statusFromUrl.release(s); }
   goTo(p: number) { this.page.set(p); this.load(); }
   decide(item: Suggestion, action: 'approve' | 'reject') { this.text.set(''); this.deciding.set({ item, action }); }
 

@@ -10,6 +10,7 @@ import { ConfirmService } from '../core/services/confirm.service';
 import { initials } from '../shared/components/form-utils';
 import { IconComponent, IconName } from '../shared/components/icon.component';
 import { LogoComponent } from '../shared/components/logo.component';
+import { NotificationBellComponent } from './notification-bell.component';
 
 interface NavItem {
   label: string;
@@ -21,7 +22,7 @@ interface NavItem {
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, LogoComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, LogoComponent, NotificationBellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',

@@ -50,6 +50,7 @@
       @if (page().description) { <p>{{ page().description }}</p> }
     </div>
     @if (auth.admin(); as admin) {
+      <app-notification-bell />
       <a class="me" routerLink="/definicoes" [attr.aria-label]="'Conta de ' + admin.name">
         <span class="me-text">
           <strong>{{ admin.name }}</strong>
