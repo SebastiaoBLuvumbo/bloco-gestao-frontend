@@ -10,7 +10,7 @@ import { IconComponent } from './icon.component';
     <div class="stack" aria-live="polite">
       @for (t of toast.toasts(); track t.id) {
         <div class="toast" [class.error]="t.kind === 'error'" [attr.role]="t.kind === 'error' ? 'alert' : 'status'">
-          <span class="dot"><app-icon [name]="t.kind === 'error' ? 'alert' : 'check'" [size]="15" [stroke]="2.2" /></span>
+          <span class="dot"><app-icon [name]="t.kind === 'error' ? 'alert' : t.kind === 'info' ? 'bell' : 'check'" [size]="15" [stroke]="2.2" /></span>
           <span class="msg">{{ t.message }}</span>
           <button type="button" class="icon-btn sm" (click)="toast.dismiss(t.id)" aria-label="Fechar notificação">
             <app-icon name="x" [size]="14" />

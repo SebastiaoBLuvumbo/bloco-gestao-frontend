@@ -251,6 +251,17 @@ check_public() {
   fi
 }
 
+# O Swarm guarda os contentores parados das versões anteriores. Se alguém os iniciar
+# à mão (por exemplo "Start" no Portainer), ficam várias versões a correr ao lado
+# da atual. Removemos da stack tudo o que não pertence a uma tarefa em execução.
+remove_old_containers() {
+  remote "atual=\$(docker stack ps '$STACK' --filter desired-state=running --no-trunc --format '{{.Name}}.{{.ID}}') || exit 1; \
+    [ -n \"\$atual\" ] || exit 1; \
+    for c in \$(docker ps -a --filter label=com.docker.stack.namespace=$STACK --format '{{.Names}}'); do \
+      echo \"\$atual\" | grep -qxF \"\$c\" || docker rm -f \"\$c\" >/dev/null; done" \
+    || warn "Não consegui remover os contentores das versões anteriores."
+}
+
 prune_images() {
   # Guarda as $KEEP_IMAGES versões mais recentes; as imagens em uso nunca são apagadas.
   remote "docker image ls '$IMAGE' --format '{{.Tag}}' | grep -vx latest | tail -n +$((KEEP_IMAGES + 1)) \
@@ -295,6 +306,6 @@ fi
 case "$MODE" in
   check)    check_local ;;
   status)   check_remote; show_status ;;
-  rollback) check_remote; deploy_stack; wait_service; check_public; summary ;;
-  deploy)   check_local; check_remote; sync_files; build_image; deploy_stack; wait_service; check_public; prune_images; summary ;;
+  rollback) check_remote; deploy_stack; wait_service; check_public; remove_old_containers; summary ;;
+  deploy)   check_local; check_remote; sync_files; build_image; deploy_stack; wait_service; check_public; prune_images; remove_old_containers; summary ;;
 esac

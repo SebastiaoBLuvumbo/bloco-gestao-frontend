@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, JsonPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -9,6 +9,7 @@ import { ConfirmService } from '../../core/services/confirm.service';
 import { AppUsersService, CompaniesService, PackagesService, PurchasesService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
+import { statusQuery } from '../../core/utils/status-query';
 import { PURCHASE_STATUS, formatKz } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { IconComponent } from '../../shared/components/icon.component';
@@ -24,7 +25,7 @@ const EVENT_LABEL: Record<string, string> = {
 
 @Component({
   selector: 'app-purchases',
-  imports: [DatePipe, IconComponent, EmptyStateComponent, ModalComponent, PaginationComponent, ProofViewerComponent, SpinnerComponent],
+  imports: [DatePipe, JsonPipe, IconComponent, EmptyStateComponent, ModalComponent, PaginationComponent, ProofViewerComponent, SpinnerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './purchases.component.html',
   styleUrl: './purchases.component.scss',
@@ -52,6 +53,9 @@ export class PurchasesComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly page = signal(1);
   protected readonly status = signal<'' | PurchaseStatus>('pending_validation');
+  /** ?status=<estado> abre a lista já filtrada (ex.: a partir do sino de notificações). */
+  readonly statusParam = input<string | undefined>(undefined, { alias: 'status' });
+  private readonly statusFromUrl = statusQuery(this.statusParam, this.filters, this.status, (s) => this.setStatus(s));
   protected readonly search = signal('');
   private readonly searchInput = new Subject<string>();
 
@@ -61,6 +65,10 @@ export class PurchasesComponent implements OnInit {
   protected readonly rejecting = signal(false);
   protected readonly reason = signal('');
   protected readonly uploading = signal(false);
+  protected readonly verifying = signal(false);
+  /** Enquanto a verificação automática corre no servidor, volta a ler a compra aberta. */
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private refreshes = 0;
 
   protected readonly creating = signal(false);
   protected readonly users = signal<AppUser[]>([]);
@@ -75,6 +83,8 @@ export class PurchasesComponent implements OnInit {
 
   ngOnInit() {
     if (this.utilizador()) this.status.set('');
+    const requested = this.statusFromUrl.initial();
+    if (requested) this.status.set(requested);
     this.searchInput.pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef)).subscribe((t) => {
       this.search.set(t); this.page.set(1); this.load();
     });
@@ -91,7 +101,7 @@ export class PurchasesComponent implements OnInit {
     });
   }
 
-  setStatus(s: '' | PurchaseStatus) { this.status.set(s); this.page.set(1); this.load(); }
+  setStatus(s: '' | PurchaseStatus) { this.status.set(s); this.page.set(1); this.load(); this.statusFromUrl.release(s); }
   onSearch(v: string) { this.searchInput.next(v); }
   goTo(p: number) { this.page.set(p); this.load(); }
   clearUserFilter() { this.router.navigate([], { queryParams: { utilizador: null } }).then(() => this.load()); }
@@ -105,13 +115,45 @@ export class PurchasesComponent implements OnInit {
     });
   }
 
-  private show(p: Purchase) {
+  private show(p: Purchase, keepWatching = false) {
     this.viewing.set(p);
     // Mostra o comprovativo mais recente
     this.selectedProof.set(p.proofs.length ? p.proofs[p.proofs.length - 1] : null);
+    this.watch(p, keepWatching);
+  }
+
+  /**
+   * O servidor verifica o PDF logo depois de ser anexado (e de 20 em 20 s os que ficaram por ver):
+   * enquanto estiver a verificar, ou o último PDF ainda não tiver resultado, relê a compra (até ~30 s).
+   */
+  private watch(p: Purchase, keepWatching: boolean) {
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    this.refreshTimer = null;
+    if (!keepWatching) this.refreshes = 0;
+    if (!this.awaitingCheck(p) || this.refreshes >= 10) return;
+    this.refreshTimer = setTimeout(() => {
+      this.refreshes++;
+      this.purchases.get(p.id).subscribe({
+        next: ({ data }) => {
+          if (this.viewing()?.id !== data.id) return;
+          const done = !this.awaitingCheck(data);
+          this.show(data, true);
+          if (done) this.load();
+        },
+        error: () => undefined,
+      });
+    }, 3000);
+  }
+
+  private awaitingCheck(p: Purchase) {
+    if (p.status !== 'pending_validation') return false;
+    const a = p.autoValidation;
+    return a?.status === 'checking' || (this.lastIsPdf(p) && a?.proofId !== this.lastProof(p)?.id);
   }
 
   close() {
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    this.refreshTimer = null;
     this.viewing.set(null);
     if (this.ver()) this.router.navigate([], { queryParams: { ver: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
@@ -134,10 +176,37 @@ export class PurchasesComponent implements OnInit {
     this.purchases.approve(p.id).subscribe(this.after(`Aprovado: ${p.package.credits} crédito(s) somados a ${p.userName}.`));
   }
 
+  verify(p: Purchase) {
+    this.verifying.set(true);
+    this.purchases.verifyProof(p.id).subscribe({
+      next: ({ data }) => {
+        this.verifying.set(false);
+        this.show(data);
+        this.load();
+        if (data.status === 'approved') this.toast.success(`Comprovativo válido: compra aprovada e ${data.package.credits} crédito(s) somados.`);
+        else if (data.status === 'rejected') this.toast.info(`Compra rejeitada: ${data.rejectionReason ?? 'veja o resultado'}`);
+        else this.toast.info('Verificação concluída: a compra continua por validar. Veja o resultado.');
+      },
+      error: (e) => { this.verifying.set(false); this.toast.error(apiErrorMessage(e)); },
+    });
+  }
+
   reject(p: Purchase) {
     if (this.reason().trim().length < 3) return;
     this.busy.set(true);
     this.purchases.reject(p.id, this.reason().trim()).subscribe(this.after('Comprovativo rejeitado. O utilizador pode enviar outro.'));
+  }
+
+  /** Reavaliação depois de uma reclamação do cliente: aprova a compra rejeitada e soma os créditos. */
+  async reevaluate(p: Purchase) {
+    const ok = await this.confirm.ask({
+      title: 'Reavaliar e aprovar a compra?',
+      message: `Foi rejeitada${p.rejectionReason ? ` (“${p.rejectionReason}”)` : ''}. Use quando o cliente reclamou e confirmou o pagamento: ${p.companyName ? 'a empresa ' + p.companyName : p.userName} recebe ${p.package.credits} ${p.package.credits === 1 ? 'crédito' : 'créditos'} (pacote ${p.package.name}, ${formatKz(p.package.price)}).`,
+      confirmLabel: 'Reavaliar e aprovar',
+    });
+    if (!ok) return;
+    this.busy.set(true);
+    this.purchases.reevaluate(p.id, 'Reavaliada depois de reclamação do cliente').subscribe(this.after(`Reavaliada e aprovada: ${p.package.credits} crédito(s) somados.`));
   }
 
   async cancel(p: Purchase) {
@@ -181,6 +250,25 @@ export class PurchasesComponent implements OnInit {
   }
 
   protected size(bytes: number) { return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`; }
+  protected lastProof(p: Purchase) { return p.proofs.length ? p.proofs[p.proofs.length - 1] : null; }
+  protected lastIsPdf(p: Purchase) { return this.lastProof(p)?.contentType === 'application/pdf'; }
+  /** A equipa pode pedir a verificação de uma compra por validar cujo último comprovativo é um PDF. */
+  protected canVerify(p: Purchase) { return p.status === 'pending_validation' && this.lastIsPdf(p) && p.autoValidation?.status !== 'checking'; }
+  /** Número (1, 2, ...) do comprovativo a que o resultado diz respeito. */
+  protected proofNumber(p: Purchase, proofId: string) { return p.proofs.findIndex((f) => f.id === proofId) + 1; }
+  protected autoMeta(p: Purchase): { label: string; short: string; tone: 'ok' | 'warn' | 'bad' | 'info' | 'muted' } {
+    const a = p.autoValidation;
+    if (!a) return { label: 'Ainda não verificado', short: '', tone: 'muted' };
+    if (a.status === 'checking') return { label: 'A verificar…', short: 'Verificação automática em curso', tone: 'info' };
+    if (a.status === 'approved') return { label: 'Aprovada automaticamente', short: 'Aprovada pela verificação automática', tone: 'ok' };
+    if (a.status === 'rejected') return { label: 'Rejeitada automaticamente', short: 'Rejeitada pela verificação automática', tone: 'bad' };
+    if (!a.verdict && a.reasons[0]?.startsWith('Falha')) return { label: 'Não foi possível verificar', short: 'Verificação automática falhou', tone: 'bad' };
+    if (!a.verdict) return { label: 'Não verificável', short: 'Fotografia: sem verificação automática', tone: 'muted' };
+    return { label: 'Não aprovada', short: 'Verificação automática: não aprovada', tone: 'warn' };
+  }
+  protected verdictLabel(v: string) {
+    return ({ ACEITE: 'Autêntico (assinatura da EMIS válida)', DUPLICADO: 'Autêntico, mas já apresentado antes', SUSPEITO: 'Suspeito', REJEITADO: 'Falso (assinatura inválida)' } as Record<string, string>)[v] ?? v;
+  }
   protected canAttach(p: Purchase) { return ['awaiting_proof', 'pending_validation', 'rejected'].includes(p.status) && p.proofs.length < 5; }
   protected selectedPackage() { return this.packages().find((p) => p.id === this.newPackage()); }
 }

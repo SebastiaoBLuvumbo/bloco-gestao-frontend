@@ -66,7 +66,11 @@ export class PurchasesService {
   /** O comprovativo é pedido com o token (o interceptor junta-o) e mostrado a partir de um blob. */
   proof(id: string, fileId: string) { return this.http.get(`${api}/purchases/${id}/proofs/${fileId}`, { responseType: 'blob' }); }
   approve(id: string) { return this.http.post<{ data: Purchase }>(`${api}/purchases/${id}/approve`, {}); }
+  /** Verifica já o último comprovativo em PDF (aprova sozinha se tudo bater certo). */
+  verifyProof(id: string) { return this.http.post<{ data: Purchase }>(`${api}/purchases/${id}/verify-proof`, {}); }
   reject(id: string, reason: string) { return this.http.post<{ data: Purchase }>(`${api}/purchases/${id}/reject`, { reason }); }
+  /** Aprova uma compra rejeitada, depois de o cliente reclamar do pagamento. */
+  reevaluate(id: string, note?: string) { return this.http.post<{ data: Purchase }>(`${api}/purchases/${id}/reevaluate`, { note: note ?? null }); }
   cancel(id: string) { return this.http.post<{ data: Purchase }>(`${api}/purchases/${id}/cancel`, {}); }
 }
 

@@ -156,6 +156,22 @@ export interface Purchase {
   reviewedAt: string | null;
   source: 'backoffice' | 'app';
   history: { type: 'created' | 'proof_uploaded' | 'approved' | 'rejected' | 'cancelled'; at: string; byName: string; note: string | null }[];
+  /** Validação automática do último comprovativo (PDF com assinatura da EMIS). */
+  autoValidation?: {
+    /** Comprovativo a que o resultado diz respeito. */
+    proofId: string;
+    status: 'checking' | 'approved' | 'rejected' | 'manual';
+    verdict: string | null;
+    reasons: string[];
+    reference: string | null;
+    amount: number | null;
+    destinationIban: string | null;
+    paidAt: string | null;
+    /** Resposta completa do check-comprovativo, tal como veio. */
+    response?: Record<string, unknown> | null;
+    checkedAt: string;
+    attempts?: number;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }

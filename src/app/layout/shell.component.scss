@@ -64,6 +64,7 @@
   h1 { font-size: 20px; }
   p { color: var(--text-2); font-size: 13.5px; margin-top: 2px; }
 }
+app-notification-bell { margin-right: -8px; }
 .me {
   display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px; border-radius: 999px;
   color: inherit; text-decoration: none;

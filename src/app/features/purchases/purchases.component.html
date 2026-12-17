@@ -38,7 +38,10 @@
               <td class="right money">{{ formatKz(p.package.price) }}</td>
               <td class="right num">{{ p.package.credits }}</td>
               <td>@if (p.proofs.length) { <span class="files"><app-icon name="file" [size]="15" /> {{ p.proofs.length }}</span> } @else { <span class="subtle">—</span> }</td>
-              <td><span class="tone" [class]="statusMeta[p.status].tone">{{ statusMeta[p.status].label }}</span></td>
+              <td>
+                <span class="tone" [class]="statusMeta[p.status].tone">{{ statusMeta[p.status].label }}</span>
+                @if (p.autoValidation && autoMeta(p).short) { <span class="auto-mini" [attr.data-tone]="autoMeta(p).tone">{{ autoMeta(p).short }}</span> }
+              </td>
               <td class="muted nowrap">{{ p.createdAt | date: 'dd/MM/y HH:mm' }}</td>
               <td class="actions">
                 <button type="button" class="btn sm" [class.btn-primary]="p.status === 'pending_validation' && auth.can('purchases.validate')" (click)="open(p.id)">
@@ -67,6 +70,52 @@
     </div>
     @if (p.status === 'rejected' && p.rejectionReason) {
       <div class="form-alert" style="margin-bottom: 14px"><app-icon name="alert" [size]="16" /><span>Motivo: {{ p.rejectionReason }}</span></div>
+    }
+    @if (p.autoValidation || canVerify(p)) {
+      <section class="auto-check" [attr.data-tone]="autoMeta(p).tone" aria-label="Verificação automática do comprovativo">
+        <div class="auto-head">
+          <strong>Verificação automática</strong>
+          <span class="tone" [class]="autoMeta(p).tone">{{ autoMeta(p).label }}</span>
+          <span class="spacer"></span>
+          @if (canVerify(p) && auth.can('purchases.validate')) {
+            <button type="button" class="btn sm" (click)="verify(p)" [disabled]="verifying() || busy()">
+              @if (verifying()) { <app-spinner [size]="14" /> A verificar… }
+              @else { <app-icon name="refresh" [size]="14" /> {{ p.autoValidation?.proofId === lastProof(p)?.id ? 'Verificar de novo' : 'Verificar comprovativo' }} }
+            </button>
+          }
+        </div>
+        @if (p.autoValidation; as a) {
+          @if (a.status !== 'checking') {
+            @if (a.reasons.length) { <p class="auto-reasons">{{ a.reasons.join(' ') }}</p> }
+            <dl class="auto-facts">
+              @if (a.verdict) { <dt>PDF</dt><dd>{{ verdictLabel(a.verdict) }}</dd> }
+              @if (a.reference) { <dt>Referência</dt><dd>{{ a.reference }}</dd> }
+              @if (a.amount !== null) { <dt>Montante pago</dt><dd>{{ formatKz(a.amount) }}</dd> }
+              @if (a.destinationIban) { <dt>IBAN de destino</dt><dd class="mono">{{ a.destinationIban }}</dd> }
+              @if (a.paidAt) { <dt>Pago em</dt><dd>{{ a.paidAt | date: 'dd/MM/y HH:mm' }}</dd> }
+              <dt>Verificado em</dt>
+              <dd>
+                {{ a.checkedAt | date: 'dd/MM/y HH:mm' }}
+                @if (p.proofs.length > 1 && proofNumber(p, a.proofId)) { · comprovativo {{ proofNumber(p, a.proofId) }} }
+                @if ((a.attempts ?? 0) > 1) { · {{ a.attempts }} tentativas }
+              </dd>
+            </dl>
+            @if (a.proofId !== lastProof(p)?.id && lastIsPdf(p) && p.status === 'pending_validation') {
+              <p class="auto-reasons subtle">O último comprovativo anexado ainda não foi verificado.</p>
+            }
+            @if (a.response) {
+              <details class="auto-raw">
+                <summary>Resposta completa do verificador</summary>
+                <pre>{{ a.response | json }}</pre>
+              </details>
+            }
+          } @else {
+            <p class="auto-reasons subtle"><app-spinner [size]="12" /> A verificar a assinatura digital do PDF…</p>
+          }
+        } @else {
+          <p class="auto-reasons subtle">Este comprovativo ainda não foi verificado.</p>
+        }
+      </section>
     }
 
     <div class="layout">
@@ -136,6 +185,10 @@
         } @else {
           <span class="footer-hint">A validação é feita por um Administrador.</span>
         }
+      }
+      @if (p.status === 'rejected' && auth.can('purchases.validate') && p.proofs.length) {
+        <span class="footer-hint">O cliente reclamou do pagamento?</span>
+        <button type="button" class="btn btn-primary" (click)="reevaluate(p)" [disabled]="busy()"><app-icon name="check" [size]="16" /> Reavaliar e aprovar</button>
       }
     </div>
   </app-modal>
