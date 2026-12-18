@@ -50,7 +50,9 @@
               <td>@if (d.bond === 'company') { <span class="nowrap">Empresarial</span><span class="sub">{{ d.companyName }}</span> } @else { Individual }</td>
               <td>@if (d.bondStatus) { <span class="tone" [class]="bondStatusMeta[d.bondStatus].tone">{{ bondStatusMeta[d.bondStatus].label }}</span> } @else { <span class="subtle">—</span> }</td>
               <td class="nowrap">{{ regularityLabels[d.regularity] }}</td>
-              <td class="right">@if (d.bond === 'company' && d.bondStatus === 'accepted') { <span class="subtle" title="Usa o pacote da empresa">empresa</span> } @else { <span class="credits-pill" [class.zero]="!d.credits">{{ d.credits }}</span> }</td>
+              <td class="right">@if (d.bond === 'company' && d.bondStatus === 'accepted') { <span class="subtle" title="Usa o pacote da empresa">empresa</span> } @else {
+                <span class="credits-pill" [class.zero]="!d.credits" [title]="originTitle(d)">{{ d.credits }}</span>
+                @if (d.creditsByOrigin.sponsorship) { <span class="sub sp-sub">{{ d.creditsByOrigin.sponsorship }} de patrocínio</span> } }</td>
               <td><app-status-badge [status]="d.status" /></td>
               <td class="actions">
                 <button type="button" class="icon-btn" (click)="openDetails(d)" [attr.aria-label]="'Ver ' + d.name"><app-icon name="eye" [size]="17" /></button>
@@ -129,6 +131,38 @@
         @if (d.bond === 'company' && d.bondStatus === 'accepted') { <strong class="small">Usa o pacote da empresa</strong> } @else { <strong class="num">{{ d.credits }}</strong> }</div>
       <div class="stat"><span>Conta na app</span><strong class="small">{{ d.firebaseUid ? 'Ligada' : 'Ainda não entrou' }}</strong></div>
       <div class="stat"><span>Registado</span><strong class="small">{{ d.source === 'app' ? 'Pela app' : 'No backoffice' }}, {{ d.createdAt | date: 'dd/MM/y' }}</strong></div>
+    </div>
+
+    @if (d.creditsByOrigin; as o) {
+      <div class="origin" role="group" aria-label="De onde vieram os créditos">
+        <span class="o-title">De onde vieram os créditos</span>
+        <span class="o"><strong class="num">{{ o.packages }}</strong> de pacotes</span>
+        <span class="o sp"><app-icon name="gift" [size]="14" /><strong class="num">{{ o.sponsorship }}</strong> de patrocínio</span>
+        <span class="o"><strong class="num">{{ o.bonus }}</strong> de boas-vindas</span>
+        @if (o.adjustments) { <span class="o"><strong class="num">{{ signed(o.adjustments) }}</strong> em ajustes</span> }
+        @if (o.refunds) { <span class="o"><strong class="num">{{ o.refunds }}</strong> de devoluções</span> }
+        <span class="o used"><strong class="num">{{ -o.used }}</strong> usados</span>
+        @if (d.bond === 'company' && d.bondStatus === 'accepted') { <span class="hint">Os itinerários deste colaborador usam o pacote da empresa.</span> }
+      </div>
+    }
+    <div class="sponsor-info">
+      <app-icon name="gift" [size]="16" />
+      <p>
+        @if (d.sponsorship.sponsoredById) {
+          Registou-se com o código de <strong>{{ d.sponsorship.sponsoredByName ?? 'uma conta que já não existe' }}</strong>.
+          @if (d.sponsorship.rewardedAt) {
+            <span class="tone ok">Créditos de patrocínio dados a {{ d.sponsorship.rewardedAt | date: 'dd/MM/y' }}</span>
+          } @else {
+            <span class="tone warn">À espera da primeira compra aprovada</span>
+          }
+        } @else {
+          <span class="muted">Não usou código de patrocínio.</span>
+        }
+        <span class="subtle">
+          @if (d.sponsorship.code) { Código <strong class="code">{{ d.sponsorship.code }}</strong>: }
+          patrocinou {{ d.sponsorship.sponsoredCount }} {{ d.sponsorship.sponsoredCount === 1 ? 'conta' : 'contas' }}.
+        </span>
+      </p>
     </div>
 
     <div class="cols">

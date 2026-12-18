@@ -134,6 +134,15 @@ export class AppUsersComponent implements OnInit {
     });
   }
 
+  /** Créditos por origem, para a dica da lista. */
+  originTitle(d: AppUser) {
+    const o = d.creditsByOrigin;
+    return `Pacotes ${o.packages} · Patrocínio ${o.sponsorship} · Boas-vindas ${o.bonus}` +
+      (o.adjustments ? ` · Ajustes ${this.signed(o.adjustments)}` : '') + (o.refunds ? ` · Devoluções ${o.refunds}` : '') + ` · Usados ${-o.used}`;
+  }
+
+  signed(n: number) { return n > 0 ? `+${n}` : String(n); }
+
   isNew(d: AppUser) {
     const since = this.newSince();
     return since !== null && d.source === 'app' && Date.parse(d.createdAt) > since;

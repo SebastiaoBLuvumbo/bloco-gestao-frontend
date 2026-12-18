@@ -51,8 +51,39 @@ export interface AppUser {
   credits: number;
   firebaseUid: string | null;
   source: 'backoffice' | 'app';
+  /** De onde vieram os créditos próprios (soma dos movimentos por motivo). */
+  creditsByOrigin: CreditsByOrigin;
+  sponsorship: AppUserSponsorship;
   createdAt: string;
   updatedAt: string;
+}
+export interface CreditsByOrigin {
+  packages: number;
+  sponsorship: number;
+  bonus: number;
+  refunds: number;
+  /** Ajustes da equipa (podem ser negativos). */
+  adjustments: number;
+  /** Usados em itinerários (negativo). */
+  used: number;
+}
+export interface AppUserSponsorship {
+  /** Código que a conta partilha. */
+  code: string | null;
+  /** Quem patrocinou esta conta. */
+  sponsoredById: string | null;
+  sponsoredByName: string | null;
+  /** Quando os créditos de patrocínio foram dados (primeira compra aprovada); null: à espera. */
+  rewardedAt: string | null;
+  /** Contas registadas com o código desta conta. */
+  sponsoredCount: number;
+}
+/** Créditos de patrocínio, dados às duas contas quando a primeira compra de quem foi patrocinado é aprovada. */
+export interface SponsorshipSettings {
+  sponsorCredits: number;
+  sponsoredCredits: number;
+  updatedAt: string | null;
+  updatedByName: string | null;
 }
 export interface AppUserPayload {
   name: string;
@@ -298,7 +329,7 @@ export interface Rectification {
   createdAt: string;
 }
 
-export type ActivityEntity = 'user' | 'company' | 'package' | 'bank' | 'purchase' | 'itinerary' | 'complaint' | 'suggestion' | 'rectification' | 'auth';
+export type ActivityEntity = 'user' | 'company' | 'package' | 'bank' | 'purchase' | 'itinerary' | 'complaint' | 'suggestion' | 'rectification' | 'auth' | 'settings';
 export interface Activity {
   id: string;
   actorName: string;

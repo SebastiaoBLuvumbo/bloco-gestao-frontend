@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   BlockRef, BuildingRef, CreditTransaction, Dashboard, AppUser, AppUserPayload, Itinerary, ItineraryPayload,
   ListParams, Paginated, Package, PackagePayload, Purchase, Status, Bank, BankPayload,
-  BuildingValues, Company, CompanyPayload, CompanyStatus, Complaint, ComplaintPayload, ComplaintStatus, Rectification, Suggestion,
+  BuildingValues, Company, CompanyPayload, CompanyStatus, Complaint, ComplaintPayload, ComplaintStatus, Rectification, SponsorshipSettings, Suggestion,
 } from '../models/api.models';
 import { toParams } from '../utils/http.utils';
 
@@ -39,6 +39,9 @@ export class PackagesService {
   update(id: string, b: PackagePayload) { return this.http.put<{ data: Package }>(`${api}/packages/${id}`, b); }
   setActive(id: string, active: boolean) { return this.http.patch<{ data: Package }>(`${api}/packages/${id}/status`, { active }); }
   remove(id: string) { return this.http.delete<void>(`${api}/packages/${id}`); }
+  /** Créditos de patrocínio (definidos junto dos pacotes). */
+  sponsorship() { return this.http.get<{ data: SponsorshipSettings }>(`${api}/settings/sponsorship`); }
+  saveSponsorship(b: { sponsorCredits: number; sponsoredCredits: number }) { return this.http.put<{ data: SponsorshipSettings }>(`${api}/settings/sponsorship`, b); }
 }
 
 @Injectable({ providedIn: 'root' })

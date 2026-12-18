@@ -22,10 +22,11 @@ const TYPES: { value: '' | ActivityEntity; label: string }[] = [
   { value: 'suggestion', label: 'Sugestões' },
   { value: 'rectification', label: 'Retificações' },
   { value: 'auth', label: 'Sessões' },
+  { value: 'settings', label: 'Definições' },
 ];
 
 const TYPE_ICON: Record<ActivityEntity, IconName> = {
-  purchase: 'receipt', itinerary: 'route', user: 'car', company: 'building', package: 'package', bank: 'bank', complaint: 'alert', suggestion: 'lightbulb', rectification: 'building', auth: 'logout',
+  purchase: 'receipt', itinerary: 'route', user: 'car', company: 'building', package: 'package', bank: 'bank', complaint: 'alert', suggestion: 'lightbulb', rectification: 'building', auth: 'logout', settings: 'settings',
 };
 
 @Component({

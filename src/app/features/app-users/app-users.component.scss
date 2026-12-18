@@ -31,3 +31,19 @@ section + section h3.sub, .mini + h3.sub { margin-top: 16px; }
 /* Conta criada na app desde a última visita a esta lista (contas novas do sino) */
 .new-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; vertical-align: 1px;
   font-size: 11px; font-weight: 650; letter-spacing: .02em; background: var(--accent-soft); color: var(--accent-ink); }
+
+/* Créditos por origem e patrocínio (ficha do utilizador) */
+.sp-sub { color: var(--accent-ink); }
+.origin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: -6px 0 12px; padding: 10px 14px;
+  border: 1px solid var(--border); border-radius: var(--radius); font-size: 13.5px; color: var(--text-2);
+  .o-title { flex-basis: 100%; font-size: 12.5px; color: var(--text-3); }
+  .o { display: inline-flex; align-items: center; gap: 5px; strong { color: var(--text); font-weight: 650; } }
+  .o.sp { color: var(--accent-ink); strong { color: var(--accent-ink); } }
+  .o.used strong { color: var(--danger); }
+  .hint { flex-basis: 100%; } }
+.sponsor-info { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 18px; padding: 10px 14px; border-radius: var(--radius);
+  background: var(--canvas); font-size: 13.5px; line-height: 1.6; color: var(--text-2);
+  app-icon { color: var(--accent); margin-top: 3px; flex: none; }
+  p { margin: 0; } strong { color: var(--text); font-weight: 600; }
+  .tone { margin-left: 4px; } .subtle { display: block; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; } }

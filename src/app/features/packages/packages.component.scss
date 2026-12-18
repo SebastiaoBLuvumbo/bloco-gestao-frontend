@@ -16,3 +16,15 @@
   .actions { display: flex; align-items: center; gap: 2px; } }
 .btn.sm { height: 30px; padding: 0 10px; font-size: 13px; margin-right: 4px; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 14px; input { accent-color: var(--accent); width: 16px; height: 16px; } }
+
+/* Créditos de patrocínio */
+.sponsorship { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: start; padding: 18px 20px;
+  .box { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+  h2 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .sp-text { display: grid; gap: 6px; max-width: 62ch; p.muted { font-size: 13.5px; line-height: 1.45; } }
+  .sp-values { display: grid; grid-template-columns: 150px 150px auto; gap: 10px 12px; align-items: end;
+    .wide { grid-column: 1 / -1; } }
+  .read { grid-template-columns: repeat(2, auto); gap: 4px 24px; margin: 0;
+    dt { font-size: 12.5px; color: var(--text-2); } dd { margin: 0; font-size: 18px; font-weight: 600; } } }
+@media (max-width: 900px) {
+  .sponsorship { grid-template-columns: auto 1fr; .sp-values { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; .btn { grid-column: 1 / -1; } } } }

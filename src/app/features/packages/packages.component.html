@@ -5,6 +5,42 @@
   }
 </div>
 
+<section class="panel sponsorship" aria-labelledby="sp-title">
+  <span class="box"><app-icon name="gift" [size]="20" /></span>
+  <div class="sp-text">
+    <h2 id="sp-title">Créditos de patrocínio</h2>
+    <p class="muted">Quem cria conta com o código de outro utilizador recebe só a oferta de boas-vindas. Quando a primeira compra dessa pessoa é aprovada, as duas contas recebem os créditos de patrocínio, uma só vez, e são avisadas na app.</p>
+    @if (sponsorship(); as s) {
+      <p class="hint">@if (s.updatedAt) { Alterado por {{ s.updatedByName }} a {{ s.updatedAt | date: 'dd/MM/y HH:mm' }}. } @else { Valores de omissão. } 0 desliga esse lado.</p>
+    }
+  </div>
+  @if (sponsorshipError()) {
+    <div class="sp-values"><span class="field-error">{{ sponsorshipError() }}</span><button type="button" class="btn sm" (click)="loadSponsorship()">Tentar novamente</button></div>
+  } @else if (sponsorship(); as s) {
+    @if (auth.can('packages.manage')) {
+      <form class="sp-values" [formGroup]="sponsorshipForm" (ngSubmit)="saveSponsorship()" novalidate>
+        <div class="field">
+          <label for="sp-sponsor">Para quem patrocina</label>
+          <input id="sp-sponsor" class="input num" type="number" min="0" max="1000" step="1" formControlName="sponsorCredits" [class.invalid]="fieldError(sponsorshipForm.controls.sponsorCredits)" />
+        </div>
+        <div class="field">
+          <label for="sp-sponsored">Para quem foi patrocinado</label>
+          <input id="sp-sponsored" class="input num" type="number" min="0" max="1000" step="1" formControlName="sponsoredCredits" [class.invalid]="fieldError(sponsorshipForm.controls.sponsoredCredits)" />
+        </div>
+        <button type="submit" class="btn btn-primary" [disabled]="sponsorshipSaving() || sponsorshipForm.pristine">@if (sponsorshipSaving()) { <app-spinner [size]="14" /> } Guardar</button>
+        @if (sponsorshipForm.invalid && sponsorshipForm.touched) { <span class="field-error wide">Indique números inteiros de 0 a 1000.</span> }
+      </form>
+    } @else {
+      <dl class="sp-values read">
+        <div><dt>Para quem patrocina</dt><dd class="num">{{ s.sponsorCredits }} {{ s.sponsorCredits === 1 ? 'crédito' : 'créditos' }}</dd></div>
+        <div><dt>Para quem foi patrocinado</dt><dd class="num">{{ s.sponsoredCredits }} {{ s.sponsoredCredits === 1 ? 'crédito' : 'créditos' }}</dd></div>
+      </dl>
+    }
+  } @else {
+    <div class="sp-values"><span class="skeleton" style="width: 160px"></span></div>
+  }
+</section>
+
 @if (error()) {
   <div class="panel"><app-empty-state icon="alert" title="Não foi possível carregar os pacotes" [message]="error()!">
     <button type="button" class="btn" (click)="load()">Tentar novamente</button></app-empty-state></div>

@@ -1,6 +1,7 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Package } from '../../core/models/api.models';
+import { Package, SponsorshipSettings } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { PackagesService } from '../../core/services/gestao.service';
@@ -15,7 +16,7 @@ import { SpinnerComponent } from '../../shared/components/spinner.component';
 
 @Component({
   selector: 'app-packages',
-  imports: [ReactiveFormsModule, IconComponent, EmptyStateComponent, ModalComponent, SpinnerComponent],
+  imports: [DatePipe, ReactiveFormsModule, IconComponent, EmptyStateComponent, ModalComponent, SpinnerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './packages.component.html',
   styleUrl: './packages.component.scss',
@@ -43,7 +44,40 @@ export class PackagesComponent implements OnInit {
     active: [true],
   });
 
-  ngOnInit() { this.load(); }
+  // Créditos de patrocínio
+  protected readonly sponsorship = signal<SponsorshipSettings | null>(null);
+  protected readonly sponsorshipError = signal<string | null>(null);
+  protected readonly sponsorshipSaving = signal(false);
+  private readonly sponsorshipCredits = [Validators.required, Validators.min(0), Validators.max(1000), Validators.pattern(/^\d+$/)];
+  protected readonly sponsorshipForm = this.fb.nonNullable.group({
+    sponsorCredits: [1, this.sponsorshipCredits],
+    sponsoredCredits: [1, this.sponsorshipCredits],
+  });
+
+  ngOnInit() { this.load(); this.loadSponsorship(); }
+
+  loadSponsorship() {
+    this.sponsorshipError.set(null);
+    this.packages.sponsorship().subscribe({
+      next: ({ data }) => this.showSponsorship(data),
+      error: (e) => this.sponsorshipError.set(apiErrorMessage(e, 'Não foi possível carregar os créditos de patrocínio.')),
+    });
+  }
+
+  private showSponsorship(data: SponsorshipSettings) {
+    this.sponsorship.set(data);
+    this.sponsorshipForm.reset({ sponsorCredits: data.sponsorCredits, sponsoredCredits: data.sponsoredCredits });
+  }
+
+  saveSponsorship() {
+    if (this.sponsorshipForm.invalid) return markAllTouched(this.sponsorshipForm);
+    const v = this.sponsorshipForm.getRawValue();
+    this.sponsorshipSaving.set(true);
+    this.packages.saveSponsorship({ sponsorCredits: Number(v.sponsorCredits), sponsoredCredits: Number(v.sponsoredCredits) }).subscribe({
+      next: ({ data }) => { this.sponsorshipSaving.set(false); this.showSponsorship(data); this.toast.success('Créditos de patrocínio guardados. Valem para as próximas compras aprovadas.'); },
+      error: (e) => { this.sponsorshipSaving.set(false); this.toast.error(apiErrorMessage(e)); },
+    });
+  }
 
   load() {
     this.error.set(null);

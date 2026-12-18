@@ -33,7 +33,7 @@ export const formatDuration = (s: number | null | undefined) => {
 
 export const CREDIT_REASON: Record<string, string> = {
   purchase: 'Compra de pacote', itinerary: 'Itinerário', refund: 'Devolução', adjustment: 'Ajuste manual',
-  bonus: 'Oferta de boas-vindas',
+  bonus: 'Oferta de boas-vindas', sponsorship: 'Patrocínio',
 };
 
 /** "2 500,00 Kz" */
