@@ -167,7 +167,7 @@ export class PurchasesComponent implements OnInit {
     this.buyerType.set('user');
     this.newCompany.set('');
     this.companiesS.list({ page: 1, pageSize: 100, status: 'active' }).subscribe({ next: (r) => this.companies.set(r.data), error: () => this.companies.set([]) });
-    this.packagesS.list({ page: 1, pageSize: 100, active: true }).subscribe({ next: (r) => this.packages.set(r.data), error: () => this.packages.set([]) });
+    this.packagesS.list({ page: 1, pageSize: 100, available: true }).subscribe({ next: (r) => this.packages.set(r.data), error: () => this.packages.set([]) });
   }
 
   create() {

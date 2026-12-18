@@ -37,6 +37,17 @@ export const CREDIT_REASON: Record<string, string> = {
 };
 
 /** "2 500,00 Kz" */
+/** Dia de Luanda (UTC+1) de uma data ISO, no formato AAAA-MM-DD dos campos de data. */
+export const luandaDay = (iso: string | null | undefined) => (iso ? new Date(new Date(iso).getTime() + 3600_000).toISOString().slice(0, 10) : '');
+/** "2026-12-31" → "31/12/2026". */
+export const formatDay = (day: string) => day.split('-').reverse().join('/');
+export const PACKAGE_AVAILABILITY: Record<'available' | 'scheduled' | 'expired' | 'inactive', { label: string; tone: 'ok' | 'info' | 'bad' | 'muted' }> = {
+  available: { label: 'À venda', tone: 'ok' },
+  scheduled: { label: 'Agendado', tone: 'info' },
+  expired: { label: 'Expirado', tone: 'bad' },
+  inactive: { label: 'Desactivado', tone: 'muted' },
+};
+
 export const formatKz = (v: number) => `${new Intl.NumberFormat('pt-AO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} Kz`;
 
 export const mapsLink = (lat: number, lon: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;

@@ -100,6 +100,8 @@ export interface CreditTransaction {
 }
 
 // ---------- Pacotes ----------
+/** available: à venda; scheduled: activo mas ainda não começou; expired: a data final passou; inactive: desactivado. */
+export type PackageAvailability = 'available' | 'scheduled' | 'expired' | 'inactive';
 export interface Package {
   id: string;
   name: string;
@@ -107,11 +109,16 @@ export interface Package {
   credits: number;
   price: number;
   active: boolean;
+  /** Início e fim da validade (data e hora ISO) ou null. */
+  validFrom: string | null;
+  validUntil: string | null;
+  availability: PackageAvailability;
   purchaseCount: number;
   createdAt: string;
   updatedAt: string;
 }
-export interface PackagePayload { name: string; description: string | null; credits: number; price: number; active: boolean }
+/** validFrom/validUntil: dias no formato AAAA-MM-DD, ou null. */
+export interface PackagePayload { name: string; description: string | null; credits: number; price: number; active: boolean; validFrom: string | null; validUntil: string | null }
 
 // ---------- Bancos ----------
 /** Conta bancária que recebe os pagamentos dos pacotes (as activas aparecem na app). */

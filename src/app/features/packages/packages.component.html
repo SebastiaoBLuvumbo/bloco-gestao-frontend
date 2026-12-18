@@ -1,5 +1,5 @@
 <div class="toolbar-row">
-  <p class="muted">Pacotes de itinerários que os utilizadores compram na app. Só os pacotes activos aparecem para compra.</p>
+  <p class="muted">Pacotes de itinerários que os utilizadores compram na app. Só aparecem para compra os pacotes activos e dentro da validade.</p>
   @if (auth.can('packages.manage')) {
     <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo pacote</button>
   }
@@ -12,21 +12,22 @@
   @if (packages.length) {
     <div class="cards">
       @for (p of packages; track p.id) {
-        <article class="pkg" [class.off]="!p.active">
+        <article class="pkg" [class.off]="p.availability !== 'available'">
           <div class="band">
             <span class="box"><app-icon name="package" [size]="20" /></span>
-            <span class="tone" [class.ok]="p.active">{{ p.active ? 'À venda' : 'Desactivado' }}</span>
+            <span class="tone" [class]="availability[p.availability].tone">{{ availability[p.availability].label }}</span>
           </div>
           <h3>{{ p.name }}</h3>
           <div class="qty"><strong class="num">{{ p.credits }}</strong><span>{{ p.credits === 1 ? 'itinerário' : 'itinerários' }}</span></div>
           <div class="price money">{{ formatKz(p.price) }}</div>
           <div class="unit subtle">{{ formatKz(pricePerCredit(p)) }} por itinerário</div>
+          <div class="validity" [class.expired]="p.availability === 'expired'"><app-icon name="clock" [size]="14" /> {{ validity(p) ?? 'Sem data limite' }}</div>
           @if (p.description) { <p class="desc">{{ p.description }}</p> }
           <footer>
             <span class="subtle">{{ p.purchaseCount }} {{ p.purchaseCount === 1 ? 'venda' : 'vendas' }}</span>
             @if (auth.can('packages.manage')) {
               <span class="actions">
-                <button type="button" class="btn sm" (click)="toggle(p)">{{ p.active ? 'Retirar da venda' : 'Pôr à venda' }}</button>
+                @if (p.availability !== 'expired') { <button type="button" class="btn sm" (click)="toggle(p)">{{ p.active ? 'Retirar da venda' : 'Pôr à venda' }}</button> }
                 <button type="button" class="icon-btn" (click)="open(p)" [attr.aria-label]="'Editar ' + p.name"><app-icon name="edit" [size]="16" /></button>
                 <button type="button" class="icon-btn danger" (click)="remove(p)" [attr.aria-label]="'Eliminar ' + p.name"><app-icon name="trash" [size]="16" /></button>
               </span>
@@ -69,7 +70,19 @@
         <label for="p-desc">Descrição <span class="optional">(opcional, aparece na app)</span></label>
         <textarea id="p-desc" class="textarea" rows="2" formControlName="description"></textarea>
       </div>
-      <label class="check"><input type="checkbox" formControlName="active" /> À venda (visível na app)</label>
+      <div class="form-row">
+        <div class="field">
+          <label for="p-from">Data de início <span class="optional">(opcional)</span></label>
+          <input id="p-from" class="input" type="date" formControlName="validFrom" />
+        </div>
+        <div class="field">
+          <label for="p-until">Data final <span class="optional">(opcional)</span></label>
+          <input id="p-until" class="input" type="date" formControlName="validUntil" [min]="form.controls.validFrom.value" [class.invalid]="datesError()" />
+        </div>
+      </div>
+      @if (datesError(); as m) { <span class="field-error">{{ m }}</span> }
+      @else { <p class="hint">O pacote aparece na app do primeiro ao último dia. Depois da data final deixa de estar activo sozinho. Sem datas, fica à venda enquanto estiver activo.</p> }
+      <label class="check"><input type="checkbox" formControlName="active" /> Activo (à venda na app durante a validade)</label>
     </form>
     <div modal-footer class="modal-actions">
       <button type="button" class="btn btn-ghost" (click)="editing.set(undefined)">Cancelar</button>
