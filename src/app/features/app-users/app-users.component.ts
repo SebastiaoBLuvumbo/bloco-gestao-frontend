@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -7,6 +7,7 @@ import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { AppUser, AppUserKind, Bond, BondStatus, Company, CreditTransaction, Itinerary, Paginated, Purchase, Regularity, Status } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmService } from '../../core/services/confirm.service';
+import { NotificationsService } from '../../core/services/notifications.service';
 import { AppUsersService, CompaniesService, ItinerariesService, PurchasesService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
@@ -34,6 +35,7 @@ export class AppUsersComponent implements OnInit {
   private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly notifications = inject(NotificationsService);
   protected readonly auth = inject(AuthService);
   protected readonly initials = initials;
   protected readonly fieldError = fieldError;
@@ -61,6 +63,8 @@ export class AppUsersComponent implements OnInit {
   protected readonly search = signal('');
   protected readonly status = signal<'' | Status>('');
   private readonly searchInput = new Subject<string>();
+  /** Contas criadas na app depois desta data são "novas" (o membro ainda não as tinha visto). */
+  private readonly newSince = signal<number | null>(null);
 
   protected readonly editing = signal<AppUser | null | undefined>(undefined);
   protected readonly saving = signal(false);
@@ -88,7 +92,25 @@ export class AppUsersComponent implements OnInit {
     note: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(200)]],
   });
 
+  constructor() {
+    // Escolher "Contas novas" no sino com esta página já aberta: volta ao início da lista e marca-as como vistas
+    let first = true;
+    effect(() => {
+      this.notifications.usersOpened();
+      if (first) {
+        first = false;
+        return;
+      }
+      untracked(() => {
+        this.markSeen();
+        this.page.set(1);
+        this.load();
+      });
+    });
+  }
+
   ngOnInit() {
+    this.markSeen();
     this.searchInput.pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef)).subscribe((t) => {
       this.search.set(t); this.page.set(1); this.load();
     });
@@ -102,6 +124,19 @@ export class AppUsersComponent implements OnInit {
       next: (r) => { this.result.set(r); this.loading.set(false); },
       error: (e) => { this.error.set(apiErrorMessage(e, 'Não foi possível carregar os utilizadores.')); this.loading.set(false); },
     });
+  }
+
+  /** Abrir a lista conta como ver as contas novas: o sino deixa de as contar; ficam destacadas nesta visita. */
+  private markSeen() {
+    this.notifications.markUsersSeen().subscribe({
+      next: (previous) => this.newSince.set(previous ? Date.parse(previous) : null),
+      error: () => undefined,
+    });
+  }
+
+  isNew(d: AppUser) {
+    const since = this.newSince();
+    return since !== null && d.source === 'app' && Date.parse(d.createdAt) > since;
   }
 
   onSearch(v: string) { this.searchInput.next(v); }

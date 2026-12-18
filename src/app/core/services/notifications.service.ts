@@ -1,15 +1,16 @@
 import { HttpClient, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import { Subscription, tap } from 'rxjs';
+import { Observable, Subscription, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
+import { NotificationSoundService } from './notification-sound.service';
 import { PageTitleStrategy } from './page-title.strategy';
 import { ToastService } from './toast.service';
 
-export type NotificationKey = 'purchases' | 'companies' | 'complaints' | 'suggestions' | 'rectifications';
+export type NotificationKey = 'purchases' | 'companies' | 'complaints' | 'suggestions' | 'rectifications' | 'users';
 
-/** Um contador do resumo: quantos pedidos esperam decisão e quando chegou o mais recente. */
+/** Um contador do resumo: quantos pedidos esperam decisão (ou contas novas por ver) e quando chegou o mais recente. */
 export interface NotificationItem {
   key: NotificationKey;
   label: string;
@@ -23,13 +24,15 @@ export interface NotificationsSummary {
   items: NotificationItem[];
 }
 
-/** Lista que cada contador abre (já filtrada pelo estado pendente) e como se anuncia um pedido novo. */
-export const NOTIFICATION_TARGETS: Record<NotificationKey, { path: string; status: string; one: string; many: string }> = {
+/** Lista que cada contador abre (já filtrada pelo estado pendente, quando há) e como se anuncia um pedido novo. */
+export const NOTIFICATION_TARGETS: Record<NotificationKey, { path: string; status?: string; one: string; many: string }> = {
   purchases: { path: '/compras', status: 'pending_validation', one: 'Novo comprovativo por validar', many: 'novos comprovativos por validar' },
   companies: { path: '/empresas', status: 'pending', one: 'Nova empresa por aprovar', many: 'novas empresas por aprovar' },
   complaints: { path: '/reclamacoes', status: 'open', one: 'Nova reclamação por responder', many: 'novas reclamações por responder' },
   suggestions: { path: '/sugestoes', status: 'pending', one: 'Nova sugestão por decidir', many: 'novas sugestões por decidir' },
   rectifications: { path: '/retificacoes', status: 'pending', one: 'Nova retificação por decidir', many: 'novas retificações por decidir' },
+  // Contas criadas na app desde a última vez que o membro abriu a lista de utilizadores
+  users: { path: '/utilizadores', one: 'Nova conta criada na app', many: 'novas contas criadas na app' },
 };
 
 const POLL_MS = 60_000;
@@ -43,9 +46,10 @@ function desktopPermission(): DesktopPermission {
 }
 
 /**
- * Pedidos à espera de uma decisão da equipa (comprovativos, empresas, reclamações, sugestões, retificações).
+ * Pedidos à espera de uma decisão da equipa (comprovativos, empresas, reclamações, sugestões, retificações)
+ * e contas novas criadas na app.
  * Com sessão iniciada, pede o resumo ao entrar, a cada minuto e quando a janela volta a ter foco;
- * avisa (toast e, com o separador escondido, notificação do sistema) quando um contador sobe.
+ * avisa (toast, som e, com o separador escondido, notificação do sistema) quando um contador sobe.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationsService {
@@ -54,6 +58,7 @@ export class NotificationsService {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly pageTitle = inject(PageTitleStrategy);
+  private readonly sound = inject(NotificationSoundService);
   private readonly url = `${environment.apiUrl}/notifications/summary`;
 
   /** Último resumo recebido (null até ao primeiro pedido com sucesso). */
@@ -65,6 +70,8 @@ export class NotificationsService {
   /** Contadores com pedidos à espera (só os que o backoffice sabe abrir). */
   readonly pending = computed(() => (this.summary()?.items ?? []).filter((i) => Object.hasOwn(NOTIFICATION_TARGETS, i.key) && i.count > 0));
   readonly total = computed(() => this.pending().reduce((sum, i) => sum + i.count, 0));
+  /** Sobe sempre que se abre a lista das contas novas pelo sino; a página, se já estiver aberta, recarrega. */
+  readonly usersOpened = signal(0);
 
   private readonly signedIn = computed(() => this.auth.admin() !== null);
   private running = false;
@@ -134,7 +141,20 @@ export class NotificationsService {
   /** Abre a lista do contador, já filtrada pelo estado pendente. */
   open(key: NotificationKey) {
     const target = NOTIFICATION_TARGETS[key];
-    return this.router.navigate([target.path], { queryParams: { status: target.status } });
+    this.opened(key);
+    return this.router.navigate([target.path], { queryParams: target.status ? { status: target.status } : {} });
+  }
+
+  /** Um contador foi aberto (pelo sino ou por uma notificação do sistema). */
+  opened(key: NotificationKey) {
+    if (key === 'users') this.usersOpened.update((n) => n + 1);
+  }
+
+  /** A lista de utilizadores foi aberta: as contas novas deixam de contar. Devolve quando tinham sido vistas antes. */
+  markUsersSeen(): Observable<string | null> {
+    return this.http
+      .post<{ data: { previousSeenAt: string | null } }>(`${environment.apiUrl}/notifications/users/seen`, {})
+      .pipe(map(({ data }) => data.previousSeenAt));
   }
 
   private start() {
@@ -177,10 +197,16 @@ export class NotificationsService {
     this.summary.set(data);
     // No primeiro pedido só se mostram os números; avisa-se apenas do que chega depois
     if (!before) return;
+    let announced = false;
     for (const item of data.items) {
       const prev = before.items.find((i) => i.key === item.key);
-      if (Object.hasOwn(NOTIFICATION_TARGETS, item.key) && prev && item.count > prev.count) this.announce(item.key, item.count - prev.count);
+      if (Object.hasOwn(NOTIFICATION_TARGETS, item.key) && prev && item.count > prev.count) {
+        this.announce(item.key, item.count - prev.count);
+        announced = true;
+      }
     }
+    // Um só som por ronda, mesmo que tenham chegado avisos de vários tipos
+    if (announced) this.sound.play();
   }
 
   private announce(key: NotificationKey, added: number) {
@@ -193,6 +219,8 @@ export class NotificationsService {
         body: message,
         tag: `bloco-${key}`,
         icon: new URL('favicon.svg', document.baseURI).href,
+        // Com o som do backoffice ligado, a notificação do sistema não toca o seu próprio som
+        silent: this.sound.enabled(),
       });
       notification.onclick = () => {
         window.focus();

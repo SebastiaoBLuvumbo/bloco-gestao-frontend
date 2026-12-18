@@ -42,7 +42,9 @@
           @for (d of result()?.data ?? []; track d.id) {
             <tr>
               <td><div class="person"><span class="avatar">{{ initials(d.name) }}</span>
-                <div><button type="button" class="link-btn" (click)="openDetails(d)">{{ d.name }}</button><span class="sub">{{ d.email ?? 'sem email' }}</span></div></div></td>
+                <div><button type="button" class="link-btn" (click)="openDetails(d)">{{ d.name }}</button>
+                  @if (isNew(d)) { <span class="new-tag" [title]="'Conta criada na app a ' + (d.createdAt | date: 'dd/MM/yyyy HH:mm')">Nova</span> }
+                  <span class="sub">{{ d.email ?? 'sem email' }}</span></div></div></td>
               <td class="num nowrap">{{ d.phone }}</td>
               <td class="nowrap"><span class="kind" [attr.data-k]="d.kind">{{ kindLabels[d.kind] }}</span></td>
               <td>@if (d.bond === 'company') { <span class="nowrap">Empresarial</span><span class="sub">{{ d.companyName }}</span> } @else { Individual }</td>

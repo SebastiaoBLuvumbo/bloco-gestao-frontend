@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NotificationSoundService } from '../core/services/notification-sound.service';
 import { NOTIFICATION_TARGETS, NotificationKey, NotificationsService } from '../core/services/notifications.service';
 import { IconComponent, IconName } from '../shared/components/icon.component';
 import { TimeAgoPipe } from '../shared/components/time-ago.pipe';
 
 const ICONS: Record<NotificationKey, IconName> = {
-  purchases: 'receipt', companies: 'building', complaints: 'message', suggestions: 'lightbulb', rectifications: 'pin',
+  purchases: 'receipt', companies: 'building', complaints: 'message', suggestions: 'lightbulb', rectifications: 'pin', users: 'user-plus',
 };
 
-/** Sino do cabeçalho: o que está à espera de uma decisão da equipa, com atalho para cada lista já filtrada. */
+/** Sino do cabeçalho: o que está à espera de uma decisão da equipa e as contas novas, com atalho para cada lista. */
 @Component({
   selector: 'app-notification-bell',
   imports: [RouterLink, IconComponent, TimeAgoPipe],
@@ -23,8 +24,8 @@ const ICONS: Record<NotificationKey, IconName> = {
     @if (open()) {
       <section id="painel-notificacoes" class="pop" aria-label="Notificações">
         <header>
-          <h2>Por decidir</h2>
-          @if (n.total() > 0) { <span class="subtle">{{ n.total() }} {{ n.total() === 1 ? 'pedido' : 'pedidos' }}</span> }
+          <h2>Notificações</h2>
+          @if (n.total() > 0) { <span class="subtle">{{ n.total() }} {{ n.total() === 1 ? 'aviso' : 'avisos' }}</span> }
         </header>
 
         @if (n.summary()) {
@@ -32,8 +33,8 @@ const ICONS: Record<NotificationKey, IconName> = {
             <ul>
               @for (item of n.pending(); track item.key) {
                 <li>
-                  <a [routerLink]="targets[item.key].path" [queryParams]="{ status: targets[item.key].status }" (click)="close()">
-                    <span class="ic"><app-icon [name]="icons[item.key]" [size]="17" /></span>
+                  <a [routerLink]="targets[item.key].path" [queryParams]="targets[item.key].status ? { status: targets[item.key].status } : null" (click)="pick(item.key)">
+                    <span class="ic" [class.new]="item.key === 'users'"><app-icon [name]="icons[item.key]" [size]="17" /></span>
                     <span class="txt">
                       <strong>{{ item.label }}</strong>
                       @if (item.latestAt) { <span class="subtle">{{ item.latestAt | timeAgo }}</span> }
@@ -44,14 +45,22 @@ const ICONS: Record<NotificationKey, IconName> = {
               }
             </ul>
           } @else {
-            <p class="none"><app-icon name="check" [size]="18" /> Nada por decidir</p>
+            <p class="none"><app-icon name="check" [size]="18" /> Nada por decidir nem contas novas</p>
           }
         } @else if (n.failed()) {
-          <p class="none muted">Não foi possível obter os pedidos por decidir. Voltamos a tentar dentro de um minuto.</p>
+          <p class="none muted">Não foi possível obter as notificações. Voltamos a tentar dentro de um minuto.</p>
         } @else {
           <div class="loading" role="status"><span class="sr-only">A carregar…</span><span class="skeleton" style="width: 72%"></span><span class="skeleton" style="width: 48%"></span></div>
         }
 
+        @if (sound.supported) {
+          <footer>
+            <button type="button" class="btn btn-ghost alerts" [attr.aria-pressed]="sound.enabled()" (click)="sound.toggle()">
+              <app-icon [name]="sound.enabled() ? 'volume' : 'volume-off'" [size]="15" />
+              {{ sound.enabled() ? 'Som dos avisos ligado' : 'Som dos avisos desligado' }}
+            </button>
+          </footer>
+        }
         @switch (n.desktopPermission()) {
           @case ('default') {
             <footer>
@@ -89,6 +98,7 @@ const ICONS: Record<NotificationKey, IconName> = {
     li a { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: var(--radius); color: var(--text); }
     li a:hover { background: var(--canvas); text-decoration: none; }
     .ic { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--warn-soft); color: var(--warn-ink); }
+    .ic.new { background: var(--accent-soft); color: var(--accent-ink); }
     .txt { flex: 1; min-width: 0; display: grid; line-height: 1.35; }
     .txt strong { font-size: 13.5px; font-weight: 580; }
     .txt .subtle { font-size: 12.5px; margin-left: 0; }
@@ -116,6 +126,7 @@ const ICONS: Record<NotificationKey, IconName> = {
 })
 export class NotificationBellComponent {
   protected readonly n = inject(NotificationsService);
+  protected readonly sound = inject(NotificationSoundService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   protected readonly targets = NOTIFICATION_TARGETS;
@@ -123,7 +134,7 @@ export class NotificationBellComponent {
   protected readonly open = signal(false);
   protected readonly label = computed(() => {
     const total = this.n.total();
-    return total > 0 ? `Notificações: ${total} ${total === 1 ? 'pedido' : 'pedidos'} por decidir` : 'Notificações';
+    return total > 0 ? `Notificações: ${total} ${total === 1 ? 'aviso' : 'avisos'}` : 'Notificações';
   });
 
   toggle() {
@@ -134,6 +145,12 @@ export class NotificationBellComponent {
 
   close() {
     this.open.set(false);
+  }
+
+  /** Escolheu um contador: fecha o painel e, nas contas novas, a lista de utilizadores marca-as como vistas. */
+  pick(key: NotificationKey) {
+    this.close();
+    this.n.opened(key);
   }
 
   @HostListener('document:click', ['$event'])
