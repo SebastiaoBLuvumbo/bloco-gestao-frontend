@@ -35,7 +35,8 @@
       <table class="data" [class.loading]="loading() && result()">
         <thead><tr>
           <th scope="col">Utilizador</th><th scope="col">Telefone</th><th scope="col">Tipo</th><th scope="col">Vínculo</th>
-          <th scope="col">Estado do vínculo</th><th scope="col">Regularidade</th><th scope="col" class="right">Créditos</th><th scope="col">Estado</th>
+          <th scope="col">Estado do vínculo</th><th scope="col">Regularidade</th><th scope="col" class="right">Créditos</th>
+          <th scope="col">Criada em</th><th scope="col">Último uso</th><th scope="col">Estado</th>
           <th scope="col" class="actions"><span class="sr-only">Acções</span></th>
         </tr></thead>
         <tbody>
@@ -53,6 +54,12 @@
               <td class="right">@if (d.bond === 'company' && d.bondStatus === 'accepted') { <span class="subtle" title="Usa o pacote da empresa">empresa</span> } @else {
                 <span class="credits-pill" [class.zero]="!d.credits" [title]="originTitle(d)">{{ d.credits }}</span>
                 @if (d.creditsByOrigin.sponsorship) { <span class="sub sp-sub">{{ d.creditsByOrigin.sponsorship }} de patrocínio</span> } }</td>
+              <td class="num nowrap" [title]="(d.source === 'app' ? 'Criada na app a ' : 'Registada no backoffice a ') + (d.createdAt | date: 'dd/MM/yyyy HH:mm')">{{ d.createdAt | date: 'dd/MM/y' }}</td>
+              <td class="nowrap">
+                @if (d.lastSeenAt) { <span [title]="d.lastSeenAt | date: 'dd/MM/yyyy HH:mm'">{{ d.lastSeenAt | timeAgo }}</span><span class="sub num">{{ d.lastSeenAt | date: 'dd/MM/y HH:mm' }}</span> }
+                @else if (!d.firebaseUid) { <span class="subtle">Nunca entrou</span> }
+                @else { <span class="subtle" title="Ainda sem registo de utilização">—</span> }
+              </td>
               <td><app-status-badge [status]="d.status" /></td>
               <td class="actions">
                 <button type="button" class="icon-btn" (click)="openDetails(d)" [attr.aria-label]="'Ver ' + d.name"><app-icon name="eye" [size]="17" /></button>
@@ -129,8 +136,11 @@
         <strong class="small">@if (d.bond === 'company') { {{ d.companyName }} ({{ d.bondStatus ? bondStatusMeta[d.bondStatus].label : '' }}) } @else { Individual }</strong></div>
       <div class="stat"><span>Créditos disponíveis</span>
         @if (d.bond === 'company' && d.bondStatus === 'accepted') { <strong class="small">Usa o pacote da empresa</strong> } @else { <strong class="num">{{ d.credits }}</strong> }</div>
-      <div class="stat"><span>Conta na app</span><strong class="small">{{ d.firebaseUid ? 'Ligada' : 'Ainda não entrou' }}</strong></div>
-      <div class="stat"><span>Registado</span><strong class="small">{{ d.source === 'app' ? 'Pela app' : 'No backoffice' }}, {{ d.createdAt | date: 'dd/MM/y' }}</strong></div>
+      <div class="stat"><span>Último uso da app</span><strong class="small">
+        @if (d.lastSeenAt) { {{ d.lastSeenAt | timeAgo }}<span class="sub num">{{ d.lastSeenAt | date: 'dd/MM/y HH:mm' }}</span> }
+        @else { {{ d.firebaseUid ? 'Sem registo' : 'Ainda não entrou' }} }</strong></div>
+      <div class="stat"><span>Conta criada</span><strong class="small">{{ d.createdAt | date: 'dd/MM/y HH:mm' }}
+        <span class="sub">{{ d.source === 'app' ? 'Pela app' : 'No backoffice' }}</span></strong></div>
     </div>
 
     @if (d.creditsByOrigin; as o) {

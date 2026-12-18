@@ -19,10 +19,11 @@ import { ModalComponent } from '../../shared/components/modal.component';
 import { PaginationComponent } from '../../shared/components/pagination.component';
 import { SpinnerComponent } from '../../shared/components/spinner.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
+import { TimeAgoPipe } from '../../shared/components/time-ago.pipe';
 
 @Component({
   selector: 'app-app-users',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, IconComponent, EmptyStateComponent, ModalComponent, PaginationComponent, SpinnerComponent, StatusBadgeComponent],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, IconComponent, EmptyStateComponent, ModalComponent, PaginationComponent, SpinnerComponent, StatusBadgeComponent, TimeAgoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app-users.component.html',
   styleUrl: './app-users.component.scss',

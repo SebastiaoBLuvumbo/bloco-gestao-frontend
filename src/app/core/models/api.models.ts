@@ -56,6 +56,8 @@ export interface AppUser {
   sponsorship: AppUserSponsorship;
   createdAt: string;
   updatedAt: string;
+  /** Última vez que usou a app (null: ainda não usou ou sem registo). */
+  lastSeenAt: string | null;
 }
 export interface CreditsByOrigin {
   packages: number;
