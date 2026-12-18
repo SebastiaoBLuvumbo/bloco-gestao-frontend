@@ -123,12 +123,14 @@ export interface Bank {
   /** Sem espaços e em maiúsculas. */
   iban: string;
   swift: string | null;
+  /** Número do Multicaixa Express, se a conta também receber por Express. */
+  expressNumber: string | null;
   notes: string | null;
   active: boolean;
   createdAt: string;
   updatedAt: string;
 }
-export interface BankPayload { name: string; accountHolder: string; accountNumber: string; iban: string; swift: string | null; notes: string | null; active: boolean }
+export interface BankPayload { name: string; accountHolder: string; accountNumber: string; iban: string; swift: string | null; expressNumber: string | null; notes: string | null; active: boolean }
 
 // ---------- Compras ----------
 export type PurchaseStatus = 'awaiting_proof' | 'pending_validation' | 'approved' | 'rejected' | 'cancelled';

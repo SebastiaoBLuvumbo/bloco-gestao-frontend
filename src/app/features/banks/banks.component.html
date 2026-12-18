@@ -4,7 +4,7 @@
       @for (f of filters; track f.value) { <button type="button" [attr.aria-pressed]="active() === f.value" (click)="setActiveFilter(f.value)">{{ f.label }}</button> }
     </div>
     <label class="search"><span class="sr-only">Pesquisar bancos</span><app-icon name="search" [size]="16" />
-      <input class="input" type="search" placeholder="Banco, titular, n.º de conta ou IBAN" (input)="onSearch($any($event.target).value)" /></label>
+      <input class="input" type="search" placeholder="Banco, titular, n.º de conta, IBAN ou Express" (input)="onSearch($any($event.target).value)" /></label>
     <span class="spacer"></span>
     @if (auth.can('banks.manage')) {
       <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo banco</button>
@@ -18,7 +18,7 @@
       <div class="table-wrap">
         <table class="data" [class.loading]="loading()">
           <thead><tr>
-            <th scope="col">Banco</th><th scope="col">Titular</th><th scope="col">N.º de conta</th><th scope="col">IBAN</th><th scope="col">Estado</th>
+            <th scope="col">Banco</th><th scope="col">Titular</th><th scope="col">N.º de conta</th><th scope="col">IBAN</th><th scope="col">Express</th><th scope="col">Estado</th>
             <th scope="col" class="actions"><span class="sr-only">Acções</span></th>
           </tr></thead>
           <tbody>
@@ -29,6 +29,9 @@
                 <td class="num nowrap">{{ b.accountNumber }}</td>
                 <td class="num nowrap">{{ iban(b.iban) }}
                   <button type="button" class="icon-btn sm" (click)="copyIban(b)" [attr.aria-label]="'Copiar o IBAN de ' + b.name" title="Copiar IBAN"><app-icon name="file" [size]="14" /></button></td>
+                <td class="num nowrap">@if (b.expressNumber) { {{ b.expressNumber }}
+                  <button type="button" class="icon-btn sm" (click)="copyExpress(b)" [attr.aria-label]="'Copiar o número do Express de ' + b.name" title="Copiar número do Express"><app-icon name="file" [size]="14" /></button>
+                } @else { <span class="subtle">—</span> }</td>
                 <td><span class="tone" [class.ok]="b.active">{{ b.active ? 'Activo' : 'Desactivado' }}</span></td>
                 <td class="actions">
                   @if (auth.can('banks.manage')) {
@@ -55,7 +58,7 @@
 </section>
 
 @if (editing() !== undefined) {
-  <app-modal [title]="editing() ? 'Editar banco' : 'Novo banco'" subtitle="Conta que recebe os pagamentos dos pacotes. Confirme o IBAN antes de guardar." (closed)="editing.set(undefined)">
+  <app-modal [title]="editing() ? 'Editar banco' : 'Novo banco'" subtitle="Conta que recebe os pagamentos dos pacotes, por transferência (IBAN) e, se quiser, por Multicaixa Express." (closed)="editing.set(undefined)">
     <form id="bank-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
       @if (formError()) { <div class="form-alert" role="alert"><app-icon name="alert" [size]="16" /><span>{{ formError() }}</span></div> }
       <div class="form-row">
@@ -86,6 +89,11 @@
           <input id="b-swift" class="input num" formControlName="swift" autocomplete="off" spellcheck="false" [class.invalid]="fieldError(form.controls.swift)" />
           @if (fieldError(form.controls.swift); as m) { <span class="field-error">{{ m === 'Formato inválido.' ? 'O SWIFT tem 8 ou 11 letras ou dígitos.' : m }}</span> }
         </div>
+      </div>
+      <div class="field">
+        <label for="b-express">Multicaixa Express <span class="optional">(opcional, número de telefone que recebe por Express)</span></label>
+        <input id="b-express" class="input num" type="tel" formControlName="expressNumber" placeholder="Ex.: 923 000 000" autocomplete="off" [class.invalid]="fieldError(form.controls.expressNumber)" />
+        @if (fieldError(form.controls.expressNumber); as m) { <span class="field-error">{{ m === 'Formato inválido.' ? 'Número inválido: 7 a 30 caracteres (dígitos, espaços, +, parênteses e hífen).' : m }}</span> }
       </div>
       <div class="field">
         <label for="b-notes">Instruções de pagamento <span class="optional">(opcional, aparece na app)</span></label>

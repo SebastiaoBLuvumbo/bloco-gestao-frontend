@@ -19,6 +19,7 @@ type ActiveFilter = '' | 'true' | 'false';
 // Os mesmos formatos que a API valida (os espaços são ignorados)
 const IBAN = /^ *[A-Za-z]{2} *[0-9]{2}( *[A-Za-z0-9]){11,30} *$/;
 const SWIFT = /^( *[A-Za-z0-9]){8}(( *[A-Za-z0-9]){3})? *$/;
+const EXPRESS = /^[+0-9 ()-]{7,30}$/;
 const ACCOUNT = /^[0-9A-Za-z .-]{4,40}$/;
 
 @Component({
@@ -59,6 +60,7 @@ export class BanksComponent implements OnInit {
     accountNumber: ['', [Validators.required, Validators.pattern(ACCOUNT)]],
     iban: ['', [Validators.required, Validators.maxLength(42), Validators.pattern(IBAN)]],
     swift: ['', [Validators.pattern(SWIFT)]],
+    expressNumber: ['', [Validators.pattern(EXPRESS)]],
     notes: ['', [Validators.maxLength(300)]],
     active: [true],
   });
@@ -90,7 +92,7 @@ export class BanksComponent implements OnInit {
     this.formError.set(null);
     this.form.reset({
       name: b?.name ?? '', accountHolder: b?.accountHolder ?? '', accountNumber: b?.accountNumber ?? '', iban: b ? this.iban(b.iban) : '',
-      swift: b?.swift ?? '', notes: b?.notes ?? '', active: b?.active ?? true,
+      swift: b?.swift ?? '', expressNumber: b?.expressNumber ?? '', notes: b?.notes ?? '', active: b?.active ?? true,
     });
     this.editing.set(b);
   }
@@ -100,7 +102,7 @@ export class BanksComponent implements OnInit {
     const v = this.form.getRawValue();
     const body: BankPayload = {
       name: v.name.trim(), accountHolder: v.accountHolder.trim(), accountNumber: v.accountNumber.trim(), iban: v.iban.trim(),
-      swift: v.swift.trim() || null, notes: v.notes.trim() || null, active: v.active,
+      swift: v.swift.trim() || null, expressNumber: v.expressNumber.trim() || null, notes: v.notes.trim() || null, active: v.active,
     };
     const current = this.editing();
     this.saving.set(true);
@@ -115,6 +117,11 @@ export class BanksComponent implements OnInit {
       next: () => { this.toast.success(b.active ? 'Banco desactivado: deixa de aparecer na app.' : 'Banco activado: já aparece na app.'); this.load(); },
       error: (e) => this.toast.error(apiErrorMessage(e)),
     });
+  }
+
+  async copyExpress(b: Bank) {
+    try { await navigator.clipboard.writeText(b.expressNumber ?? ''); this.toast.success('Número do Express copiado.'); }
+    catch { this.toast.error('Não foi possível copiar o número.'); }
   }
 
   async copyIban(b: Bank) {
