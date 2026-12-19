@@ -24,7 +24,7 @@
       <table class="data" [class.loading]="loading() && result()">
         <thead><tr>
           <th scope="col">Comprador</th><th scope="col">Pacote</th><th scope="col" class="right">Valor</th>
-          <th scope="col" class="right">Créditos</th><th scope="col">Comprovativos</th><th scope="col">Estado</th><th scope="col">Data</th>
+          <th scope="col" class="right">Dá</th><th scope="col">Comprovativos</th><th scope="col">Estado</th><th scope="col">Data</th>
           <th scope="col" class="actions"><span class="sr-only">Acções</span></th>
         </tr></thead>
         <tbody>
@@ -36,7 +36,10 @@
               </td>
               <td>{{ p.package.name }}</td>
               <td class="right money">{{ formatKz(p.package.price) }}</td>
-              <td class="right num">{{ p.package.credits }}</td>
+              <td class="right">
+                @if (p.package.type === 'periodic' && p.package.period) { <span class="plan-tag" title="Itinerários ilimitados">{{ periodLabels[p.package.period] }}</span> }
+                @else { <span class="num">{{ p.package.credits }}</span> }
+              </td>
               <td>@if (p.proofs.length) { <span class="files"><app-icon name="file" [size]="15" /> {{ p.proofs.length }}</span> } @else { <span class="subtle">—</span> }</td>
               <td>
                 <span class="tone" [class]="statusMeta[p.status].tone">{{ statusMeta[p.status].label }}</span>
@@ -63,11 +66,16 @@
 </section>
 
 @if (viewing(); as p) {
-  <app-modal [title]="'Compra de ' + (p.companyName ?? p.userName)" [subtitle]="p.package.name + ', ' + p.package.credits + ' itinerário(s), ' + formatKz(p.package.price)" size="wide" (closed)="close()">
+  <app-modal [title]="'Compra de ' + (p.companyName ?? p.userName)" [subtitle]="p.package.name + ', ' + packageSummary(p.package) + ', ' + formatKz(p.package.price)" size="wide" (closed)="close()">
     <div class="head-line">
       <span class="tone" [class]="statusMeta[p.status].tone">{{ statusMeta[p.status].label }}</span>
       @if (p.reviewedByName) { <span class="subtle">{{ p.status === 'approved' ? 'Aprovada' : 'Rejeitada' }} por {{ p.reviewedByName }} em {{ p.reviewedAt | date: "d 'de' MMM, HH:mm" }}</span> }
     </div>
+    @if (p.planPeriod; as pp) {
+      <p class="plan-line"><app-icon name="check" [size]="15" /> Plano {{ p.package.period ? periodLabels[p.package.period].toLowerCase() : 'periódico' }}: itinerários ilimitados de {{ pp.startsAt | date: 'dd/MM/y HH:mm' }} a {{ pp.endsAt | date: 'dd/MM/y HH:mm' }}.</p>
+    } @else if (p.package.type === 'periodic' && p.package.period && p.status !== 'approved' && p.status !== 'rejected') {
+      <p class="plan-line subtle">Pacote periódico: ao aprovar, {{ p.companyName ? 'a empresa' : 'o utilizador' }} fica com itinerários ilimitados durante {{ periodDuration[p.package.period] }}, a contar da aprovação (ou do fim do período que ainda tiver activo).</p>
+    }
     @if (p.status === 'rejected' && p.rejectionReason) {
       <div class="form-alert" style="margin-bottom: 14px"><app-icon name="alert" [size]="16" /><span>Motivo: {{ p.rejectionReason }}</span></div>
     }
@@ -219,9 +227,12 @@
       <div class="field"><label for="n-pkg">Pacote</label>
         <select id="n-pkg" class="select" (change)="newPackage.set($any($event.target).value)">
           <option value="">Escolher pacote</option>
-          @for (pk of packages(); track pk.id) { <option [value]="pk.id">{{ pk.name }}: {{ pk.credits }} itinerários, {{ formatKz(pk.price) }}</option> }
+          @for (pk of packages(); track pk.id) { <option [value]="pk.id">{{ pk.name }}: {{ packageSummary(pk) }}, {{ formatKz(pk.price) }}</option> }
         </select></div>
-      @if (selectedPackage(); as pk) { <p class="hint">Depois de validado o comprovativo, o utilizador recebe {{ pk.credits }} créditos.</p> }
+      @if (selectedPackage(); as pk) {
+        @if (pk.type === 'periodic' && pk.period) { <p class="hint">Depois de validado o comprovativo, fica com itinerários ilimitados durante {{ periodDuration[pk.period] }}, a contar da aprovação.</p> }
+        @else { <p class="hint">Depois de validado o comprovativo, o utilizador recebe {{ pk.credits }} créditos.</p> }
+      }
     </div>
     <div modal-footer class="modal-actions">
       <button type="button" class="btn btn-ghost" (click)="creating.set(false)">Cancelar</button>

@@ -11,7 +11,7 @@ import { AppUsersService, CompaniesService } from '../../core/services/gestao.se
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
 import { statusQuery } from '../../core/utils/status-query';
-import { BOND_STATUS, COMPANY_STATUS, COMPANY_TYPE_LABELS, CREDIT_REASON, KIND_LABELS } from '../../core/utils/labels';
+import { BOND_STATUS, COMPANY_STATUS, COMPANY_TYPE_LABELS, CREDIT_REASON, KIND_LABELS, PERIOD_LABELS, planActive } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { fieldError, markAllTouched } from '../../shared/components/form-utils';
 import { IconComponent } from '../../shared/components/icon.component';
@@ -44,6 +44,8 @@ export class CompaniesComponent implements OnInit {
   protected readonly bondMeta = BOND_STATUS;
   protected readonly kindLabels = KIND_LABELS;
   protected readonly creditReason = CREDIT_REASON;
+  protected readonly periodLabels = PERIOD_LABELS;
+  protected readonly planActive = planActive;
   protected readonly statuses = Object.keys(COMPANY_STATUS) as CompanyStatus[];
   protected readonly types = Object.keys(COMPANY_TYPE_LABELS) as CompanyType[];
 

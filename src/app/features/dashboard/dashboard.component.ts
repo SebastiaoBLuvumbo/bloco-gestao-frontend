@@ -5,7 +5,7 @@ import { Dashboard, ItineraryStatus } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { DashboardService } from '../../core/services/gestao.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
-import { ITINERARY_STATUS, formatKz } from '../../core/utils/labels';
+import { ITINERARY_STATUS, formatKz, packageSummary } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { IconComponent } from '../../shared/components/icon.component';
 import { SpinnerComponent } from '../../shared/components/spinner.component';
@@ -22,6 +22,7 @@ export class DashboardComponent implements OnInit {
   private readonly service = inject(DashboardService);
   protected readonly auth = inject(AuthService);
   protected readonly formatKz = formatKz;
+  protected readonly packageSummary = packageSummary;
   protected readonly statusMeta = ITINERARY_STATUS;
   protected readonly order: ItineraryStatus[] = ['planned', 'in_progress', 'completed', 'cancelled'];
 

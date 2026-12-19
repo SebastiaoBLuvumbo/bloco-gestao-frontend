@@ -1,13 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Package, SponsorshipSettings } from '../../core/models/api.models';
+import { Package, PackageType, Period, SponsorshipSettings } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { PackagesService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
-import { formatKz } from '../../core/utils/labels';
+import { PERIOD_DURATION, PERIOD_LABELS, PERIODS, formatKz } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { fieldError, markAllTouched } from '../../shared/components/form-utils';
 import { IconComponent } from '../../shared/components/icon.component';
@@ -29,6 +29,9 @@ export class PackagesComponent implements OnInit {
   protected readonly auth = inject(AuthService);
   protected readonly formatKz = formatKz;
   protected readonly fieldError = fieldError;
+  protected readonly periodLabels = PERIOD_LABELS;
+  protected readonly periodDuration = PERIOD_DURATION;
+  protected readonly periods = PERIODS;
 
   protected readonly list = signal<Package[] | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -39,6 +42,9 @@ export class PackagesComponent implements OnInit {
   protected readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(80)]],
     description: ['', [Validators.maxLength(300)]],
+    /** credits: dá itinerários; periodic: itinerários ilimitados durante o período (sem créditos). */
+    type: ['credits' as PackageType],
+    period: ['monthly' as Period],
     credits: [10, [Validators.required, Validators.min(1), Validators.max(10000), Validators.pattern(/^\d+$/)]],
     price: [0, [Validators.required, Validators.min(0)]],
     active: [true],
@@ -89,8 +95,19 @@ export class PackagesComponent implements OnInit {
 
   open(pkg: Package | null) {
     this.formError.set(null);
-    this.form.reset({ name: pkg?.name ?? '', description: pkg?.description ?? '', credits: pkg?.credits ?? 10, price: pkg?.price ?? 0, active: pkg?.active ?? true });
+    this.form.reset({
+      name: pkg?.name ?? '', description: pkg?.description ?? '', type: pkg?.type ?? 'credits', period: pkg?.period ?? 'monthly',
+      credits: pkg?.type === 'periodic' ? 10 : pkg?.credits ?? 10, price: pkg?.price ?? 0, active: pkg?.active ?? true,
+    });
+    this.setType(this.form.controls.type.value);
     this.editing.set(pkg);
+  }
+
+  /** Num pacote periódico não se indicam itinerários: o campo sai da validação. */
+  setType(type: PackageType) {
+    this.form.controls.type.setValue(type);
+    if (type === 'periodic') this.form.controls.credits.disable();
+    else this.form.controls.credits.enable();
   }
 
   pricePerCredit(p: { price: number; credits: number }) { return p.credits ? p.price / p.credits : 0; }
@@ -98,7 +115,11 @@ export class PackagesComponent implements OnInit {
   save() {
     if (this.form.invalid) return markAllTouched(this.form);
     const v = this.form.getRawValue();
-    const body = { name: v.name.trim(), description: v.description.trim() || null, credits: Number(v.credits), price: Number(v.price), active: v.active };
+    const periodic = v.type === 'periodic';
+    const body = {
+      name: v.name.trim(), description: v.description.trim() || null, type: v.type, period: periodic ? v.period : null,
+      credits: periodic ? 0 : Number(v.credits), price: Number(v.price), active: v.active,
+    };
     const current = this.editing();
     this.saving.set(true);
     (current ? this.packages.update(current.id, body) : this.packages.create(body)).subscribe({

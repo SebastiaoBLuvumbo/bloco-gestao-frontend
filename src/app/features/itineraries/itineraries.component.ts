@@ -9,7 +9,7 @@ import { ConfirmService } from '../../core/services/confirm.service';
 import { AppUsersService, ItinerariesService, SurveyDataService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
-import { ITINERARY_STATUS, formatDistance, formatDuration, mapsLink, routeLink, tripMode } from '../../core/utils/labels';
+import { ITINERARY_STATUS, PERIOD_LABELS, formatDistance, formatDuration, mapsLink, routeLink, planActive, tripMode } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { IconComponent } from '../../shared/components/icon.component';
 import { ModalComponent } from '../../shared/components/modal.component';
@@ -106,7 +106,12 @@ export class ItinerariesComponent implements OnInit {
     return [tripMode(it.trip.mode), it.trip.distanceMeters != null ? formatDistance(it.trip.distanceMeters) : null, it.trip.durationSeconds != null ? formatDuration(it.trip.durationSeconds) : null]
       .filter(Boolean).join(' · ');
   }
-  credits(it: Itinerary) { return it.creditsUsed === 1 ? '1 crédito' : `${it.creditsUsed} créditos`; }
+  credits(it: Itinerary) {
+    if (it.coveredByPlan) return 'Nenhum (plano periódico)';
+    return it.creditsUsed === 1 ? '1 crédito' : `${it.creditsUsed} créditos`;
+  }
+  protected readonly planActive = planActive;
+  protected readonly periodLabels = PERIOD_LABELS;
 
   visited(it: Itinerary) { return it.stops.filter((s) => s.arrivedAt).length; }
 

@@ -11,7 +11,7 @@ import { NotificationsService } from '../../core/services/notifications.service'
 import { AppUsersService, CompaniesService, ItinerariesService, PurchasesService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
-import { BOND_LABELS, BOND_STATUS, CREDIT_REASON, ITINERARY_STATUS, KIND_LABELS, PURCHASE_STATUS, REGULARITY_LABELS, formatKz } from '../../core/utils/labels';
+import { BOND_LABELS, BOND_STATUS, CREDIT_REASON, ITINERARY_STATUS, KIND_LABELS, PURCHASE_STATUS, REGULARITY_LABELS, PERIOD_LABELS, formatKz, planActive } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { fieldError, initials, markAllTouched } from '../../shared/components/form-utils';
 import { IconComponent } from '../../shared/components/icon.component';
@@ -44,6 +44,8 @@ export class AppUsersComponent implements OnInit {
   protected readonly purchaseStatus = PURCHASE_STATUS;
   protected readonly itineraryStatus = ITINERARY_STATUS;
   protected readonly formatKz = formatKz;
+  protected readonly periodLabels = PERIOD_LABELS;
+  protected readonly planActive = planActive;
   protected readonly kindLabels = KIND_LABELS;
   protected readonly bondLabels = BOND_LABELS;
   protected readonly regularityLabels = REGULARITY_LABELS;

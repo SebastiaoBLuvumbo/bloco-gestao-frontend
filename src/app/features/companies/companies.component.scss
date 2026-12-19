@@ -24,3 +24,5 @@ h3.sub { font-size: 14px; font-weight: 600; color: var(--text); margin: 0 0 8px;
 .small-text { font-size: 13.5px; }
 .btn.sm { height: 30px; padding: 0 10px; font-size: 13px; }
 @media (max-width: 760px) { .cols, .stats { grid-template-columns: 1fr; } }
+
+.plan-sub { color: var(--accent-ink); }

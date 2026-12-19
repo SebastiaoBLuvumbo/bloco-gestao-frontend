@@ -58,6 +58,20 @@ export interface AppUser {
   updatedAt: string;
   /** Última vez que usou a app (null: ainda não usou ou sem registo). */
   lastSeenAt: string | null;
+  /** Plano de um pacote periódico (itinerários sem gastar créditos até endsAt); null se nunca comprou um. */
+  periodicPlan: PeriodicPlan | null;
+}
+
+/** Pacotes periódicos: itinerários ilimitados durante o período, a contar da aprovação da compra. */
+export type Period = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'semiannual' | 'annual';
+export type PackageType = 'credits' | 'periodic';
+export interface PeriodicPlan {
+  packageName: string;
+  period: Period;
+  /** Início do período contínuo actual (compras seguidas prolongam-no). */
+  startsAt: string;
+  endsAt: string;
+  purchaseId: string;
 }
 export interface CreditsByOrigin {
   packages: number;
@@ -114,6 +128,8 @@ export interface Company {
   ownerUserId: string;
   ownerName: string;
   collaborators: { accepted: number; pending: number; rejected: number };
+  /** Plano periódico: os itinerários dos colaboradores não gastam créditos até endsAt. */
+  periodicPlan: PeriodicPlan | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -137,6 +153,10 @@ export interface Package {
   id: string;
   name: string;
   description: string | null;
+  type: PackageType;
+  /** Só nos periódicos. */
+  period: Period | null;
+  /** Itinerários incluídos (0 nos periódicos). */
   credits: number;
   price: number;
   active: boolean;
@@ -144,7 +164,7 @@ export interface Package {
   createdAt: string;
   updatedAt: string;
 }
-export interface PackagePayload { name: string; description: string | null; credits: number; price: number; active: boolean }
+export interface PackagePayload { name: string; description: string | null; type: PackageType; period: Period | null; credits: number; price: number; active: boolean }
 
 // ---------- Bancos ----------
 /** Conta bancária que recebe os pagamentos dos pacotes (as activas aparecem na app). */
@@ -181,7 +201,9 @@ export interface Purchase {
   companyId: string | null;
   companyName: string | null;
   packageId: string;
-  package: { name: string; credits: number; price: number };
+  package: { name: string; credits: number; price: number; type: PackageType; period: Period | null };
+  /** Pacote periódico aprovado: o período que esta compra deu. */
+  planPeriod: { startsAt: string; endsAt: string } | null;
   status: PurchaseStatus;
   proofs: ProofFile[];
   rejectionReason: string | null;
@@ -238,6 +260,8 @@ export interface Itinerary {
   cancelledAt: string | null;
   creditRefunded: boolean;
   /** Créditos gastos (0 se o crédito foi devolvido). */
+  /** Feito com um plano periódico activo: não gastou crédito. */
+  coveredByPlan: boolean;
   creditsUsed: number;
   /** Só nas rotas calculadas na app. */
   trip: { mode: string | null; distanceMeters: number | null; durationSeconds: number | null } | null;

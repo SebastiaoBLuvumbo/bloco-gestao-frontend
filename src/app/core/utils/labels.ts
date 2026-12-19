@@ -1,4 +1,4 @@
-import { AppUserKind, Bond, BondStatus, CompanyStatus, CompanyType, Regularity, ComplaintCategory, ComplaintStatus, GestaoRole, ItineraryStatus, PurchaseStatus, ReviewStatus } from '../models/api.models';
+import { AppUserKind, Bond, BondStatus, CompanyStatus, CompanyType, Regularity, ComplaintCategory, ComplaintStatus, GestaoRole, ItineraryStatus, PurchaseStatus, ReviewStatus, PackageType, Period } from '../models/api.models';
 
 export const ROLE_LABELS: Record<GestaoRole, string> = { admin: 'Administrador', operator: 'Operador' };
 export const roleLabel = (r: GestaoRole | null | undefined) => (r ? ROLE_LABELS[r] : '—');
@@ -73,3 +73,23 @@ export const COMPANY_TYPE_LABELS: Record<CompanyType, string> = { transport: 'Tr
 export const COMPANY_STATUS: Record<CompanyStatus, { label: string; tone: 'warn' | 'ok' | 'bad' }> = {
   pending: { label: 'Pendente', tone: 'warn' }, active: { label: 'Activa', tone: 'ok' }, suspended: { label: 'Suspensa', tone: 'bad' },
 };
+
+/** Pacotes periódicos (itinerários ilimitados durante o período). */
+export const PERIOD_LABELS: Record<Period, string> = {
+  daily: 'Diário', weekly: 'Semanal', monthly: 'Mensal', quarterly: 'Trimestral', semiannual: 'Semestral', annual: 'Anual',
+};
+export const PERIOD_DURATION: Record<Period, string> = {
+  daily: '1 dia', weekly: '7 dias', monthly: '1 mês', quarterly: '3 meses', semiannual: '6 meses', annual: '1 ano',
+};
+export const PERIODS = Object.keys(PERIOD_LABELS) as Period[];
+
+/** Resumo de um pacote: "10 itinerários" ou "Mensal: itinerários ilimitados". */
+export function packageSummary(p: { type?: PackageType; period?: Period | null; credits: number }): string {
+  if (p.type === 'periodic' && p.period) return `${PERIOD_LABELS[p.period]}: itinerários ilimitados`;
+  return `${p.credits} ${p.credits === 1 ? 'itinerário' : 'itinerários'}`;
+}
+
+/** O plano periódico ainda está activo? */
+export function planActive(plan: { endsAt: string } | null | undefined): boolean {
+  return !!plan && Date.parse(plan.endsAt) > Date.now();
+}

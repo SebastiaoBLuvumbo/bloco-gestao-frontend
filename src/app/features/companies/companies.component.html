@@ -32,7 +32,8 @@
               <td class="num nowrap">{{ c.phone }}</td>
               <td><span class="ctype" [attr.data-t]="c.type">{{ typeLabels[c.type] }}</span></td>
               <td class="nowrap">{{ c.collaborators.accepted }} aceite(s)@if (c.collaborators.pending) { <span class="tone warn small">{{ c.collaborators.pending }} pendente(s)</span> }</td>
-              <td class="right"><span class="credits-pill" [class.zero]="!c.credits">{{ c.credits }}</span></td>
+              <td class="right"><span class="credits-pill" [class.zero]="!c.credits">{{ c.credits }}</span>
+                @if (planActive(c.periodicPlan)) { <span class="sub plan-sub nowrap" [title]="'Itinerários ilimitados até ' + (c.periodicPlan!.endsAt | date: 'dd/MM/yyyy HH:mm')">{{ periodLabels[c.periodicPlan!.period] }} até {{ c.periodicPlan!.endsAt | date: 'dd/MM' }}</span> }</td>
               <td><span class="tone" [class]="statusMeta[c.accountStatus].tone">{{ statusMeta[c.accountStatus].label }}</span></td>
               <td class="actions">
                 <button type="button" class="icon-btn" (click)="open(c)" [attr.aria-label]="'Ver ' + c.name"><app-icon name="eye" [size]="17" /></button>
@@ -56,6 +57,11 @@
     <div class="stats">
       <div class="stat"><span>Conta</span><strong class="small"><span class="tone" [class]="statusMeta[c.accountStatus].tone">{{ statusMeta[c.accountStatus].label }}</span></strong></div>
       <div class="stat"><span>Créditos do pacote</span><strong class="num">{{ c.credits }}</strong></div>
+      @if (c.periodicPlan; as pl) {
+        <div class="stat"><span>Plano periódico</span><strong class="small">
+          @if (planActive(pl)) { {{ periodLabels[pl.period] }}: ilimitado } @else { Terminou }
+          <span class="sub num">{{ pl.packageName }}, até {{ pl.endsAt | date: 'dd/MM/y HH:mm' }}</span></strong></div>
+      }
       <div class="stat"><span>Responsável</span><strong class="small">{{ c.ownerName }}</strong></div>
       <div class="stat"><span>Registada</span><strong class="small">{{ c.createdAt | date: 'dd/MM/y' }}</strong></div>
     </div>

@@ -1,5 +1,5 @@
 <div class="toolbar-row">
-  <p class="muted">Pacotes de itinerários que os utilizadores compram na app. Só os pacotes activos aparecem para compra.</p>
+  <p class="muted">Pacotes que os utilizadores compram na app: de itinerários, ou periódicos (itinerários ilimitados durante um período, a contar da aprovação da compra). Só os pacotes activos aparecem para compra.</p>
   @if (auth.can('packages.manage')) {
     <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo pacote</button>
   }
@@ -54,9 +54,15 @@
             <span class="tone" [class.ok]="p.active">{{ p.active ? 'À venda' : 'Desactivado' }}</span>
           </div>
           <h3>{{ p.name }}</h3>
-          <div class="qty"><strong class="num">{{ p.credits }}</strong><span>{{ p.credits === 1 ? 'itinerário' : 'itinerários' }}</span></div>
-          <div class="price money">{{ formatKz(p.price) }}</div>
-          <div class="unit subtle">{{ formatKz(pricePerCredit(p)) }} por itinerário</div>
+          @if (p.type === 'periodic' && p.period) {
+            <div class="qty"><strong>Ilimitado</strong><span class="period-tag">{{ periodLabels[p.period] }}</span></div>
+            <div class="price money">{{ formatKz(p.price) }}</div>
+            <div class="unit subtle">Itinerários sem gastar créditos durante {{ periodDuration[p.period] }}, a contar da aprovação</div>
+          } @else {
+            <div class="qty"><strong class="num">{{ p.credits }}</strong><span>{{ p.credits === 1 ? 'itinerário' : 'itinerários' }}</span></div>
+            <div class="price money">{{ formatKz(p.price) }}</div>
+            <div class="unit subtle">{{ formatKz(pricePerCredit(p)) }} por itinerário</div>
+          }
           @if (p.description) { <p class="desc">{{ p.description }}</p> }
           <footer>
             <span class="subtle">{{ p.purchaseCount }} {{ p.purchaseCount === 1 ? 'venda' : 'vendas' }}</span>
@@ -81,7 +87,7 @@
 }
 
 @if (editing() !== undefined) {
-  <app-modal [title]="editing() ? 'Editar pacote' : 'Novo pacote'" subtitle="As compras já feitas mantêm o preço e os créditos da altura." (closed)="editing.set(undefined)">
+  <app-modal [title]="editing() ? 'Editar pacote' : 'Novo pacote'" subtitle="As compras já feitas mantêm o preço, os créditos e o período da altura." (closed)="editing.set(undefined)">
     <form id="pkg-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
       @if (formError()) { <div class="form-alert" role="alert"><app-icon name="alert" [size]="16" /><span>{{ formError() }}</span></div> }
       <div class="field">
@@ -89,12 +95,30 @@
         <input id="p-name" class="input" formControlName="name" placeholder="Ex.: Pacote 30 itinerários" [class.invalid]="fieldError(form.controls.name)" />
         @if (fieldError(form.controls.name); as m) { <span class="field-error">{{ m }}</span> }
       </div>
-      <div class="form-row">
-        <div class="field">
-          <label for="p-credits">Itinerários incluídos</label>
-          <input id="p-credits" class="input num" type="number" min="1" step="1" formControlName="credits" [class.invalid]="fieldError(form.controls.credits)" />
-          @if (fieldError(form.controls.credits); as m) { <span class="field-error">{{ m }}</span> }
+      <div class="field"><span class="field-label" id="p-type">Tipo de pacote</span>
+        <div class="segmented" role="group" aria-labelledby="p-type">
+          <button type="button" [attr.aria-pressed]="form.controls.type.value === 'credits'" (click)="setType('credits')">Itinerários</button>
+          <button type="button" [attr.aria-pressed]="form.controls.type.value === 'periodic'" (click)="setType('periodic')">Periódico (ilimitado)</button>
         </div>
+        @if (form.controls.type.value === 'periodic') {
+          <span class="hint">Itinerários sem gastar créditos durante o período. Começa quando a compra é aprovada; se ainda houver um período activo, o novo começa quando esse acabar.</span>
+        }
+      </div>
+      <div class="form-row">
+        @if (form.controls.type.value === 'periodic') {
+          <div class="field">
+            <label for="p-period">Período</label>
+            <select id="p-period" class="select" formControlName="period">
+              @for (k of periods; track k) { <option [value]="k">{{ periodLabels[k] }} ({{ periodDuration[k] }})</option> }
+            </select>
+          </div>
+        } @else {
+          <div class="field">
+            <label for="p-credits">Itinerários incluídos</label>
+            <input id="p-credits" class="input num" type="number" min="1" step="1" formControlName="credits" [class.invalid]="fieldError(form.controls.credits)" />
+            @if (fieldError(form.controls.credits); as m) { <span class="field-error">{{ m }}</span> }
+          </div>
+        }
         <div class="field">
           <label for="p-price">Preço (Kz)</label>
           <input id="p-price" class="input num" type="number" min="0" step="0.01" formControlName="price" [class.invalid]="fieldError(form.controls.price)" />

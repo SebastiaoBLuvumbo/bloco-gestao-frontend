@@ -40,3 +40,8 @@ h3.sub { font-size: 14px; font-weight: 600; color: var(--text); margin: 0 0 8px;
   summary { cursor: pointer; color: var(--text-2); }
   pre { margin: 6px 0 0; padding: 10px; max-height: 240px; overflow: auto; background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius-sm); font-size: 12px; white-space: pre-wrap; word-break: break-word; } }
+
+/* Pacotes periódicos */
+.plan-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 600; }
+.plan-line { display: flex; align-items: center; gap: 6px; margin: 0 0 14px; font-size: 13.5px; }
+.plan-line:not(.subtle) { color: var(--accent-ink); }

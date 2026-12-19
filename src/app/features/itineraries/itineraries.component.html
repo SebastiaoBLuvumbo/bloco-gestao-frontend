@@ -36,7 +36,7 @@
                 @if (it.status !== 'planned') { <span class="subtle"> ({{ visited(it) }} visitadas)</span> }
                 <span class="sub">{{ it.stops[0]?.name }}@if (it.stops.length > 1) { → {{ it.stops[it.stops.length - 1].name }} }</span>
               </td>
-              <td class="right num" [class.muted]="!it.creditsUsed">{{ it.creditsUsed }}</td>
+              <td class="right num" [class.muted]="!it.creditsUsed" [title]="it.coveredByPlan ? 'Coberto pelo plano periódico' : ''">@if (it.coveredByPlan) { plano } @else { {{ it.creditsUsed }} }</td>
               <td><span class="tone" [class]="statusMeta[it.status].tone">{{ statusMeta[it.status].label }}</span></td>
               <td class="muted nowrap">{{ it.scheduledFor ? (it.scheduledFor | date: 'dd/MM/y HH:mm') : '—' }}</td>
               <td class="muted nowrap">{{ it.createdAt | date: 'dd/MM/y' }}</td>
@@ -57,7 +57,7 @@
   <app-modal [title]="it.name" [subtitle]="it.userName + ', ' + it.stops.length + ' paragens'" size="wide" (closed)="viewing.set(null)">
     <div class="head-line">
       <span class="tone" [class]="statusMeta[it.status].tone">{{ statusMeta[it.status].label }}</span>
-      <span class="subtle">{{ it.chargedTo === 'company' ? 'Pago pelo pacote da empresa ' + it.companyName : 'Pago com os créditos do utilizador' }}</span>
+      <span class="subtle">@if (it.coveredByPlan) { {{ it.chargedTo === 'company' ? 'Coberto pelo plano periódico da empresa ' + it.companyName : 'Coberto pelo plano periódico do utilizador' }} } @else { {{ it.chargedTo === 'company' ? 'Pago pelo pacote da empresa ' + it.companyName : 'Pago com os créditos do utilizador' }} }</span>
       @if (it.source === 'company') { <span class="subtle">· atribuído pela empresa</span> }
       @if (it.creditRefunded) { <span class="subtle">· crédito devolvido</span> }
       @if (it.scheduledFor) { <span class="subtle">agendado para {{ it.scheduledFor | date: "d 'de' MMM, HH:mm" }}</span> }
@@ -116,10 +116,11 @@
         @else {
           <select id="i-user" class="select" (change)="patch({ userId: $any($event.target).value })">
             <option value="" [selected]="!d.userId">Escolher utilizador</option>
-            @for (du of users(); track du.id) { <option [value]="du.id" [selected]="du.id === d.userId">{{ du.name }}{{ du.bond === 'company' && du.bondStatus === 'accepted' ? ' (empresa ' + du.companyName + ')' : ' (' + du.credits + ' créditos)' }}</option> }
+            @for (du of users(); track du.id) { <option [value]="du.id" [selected]="du.id === d.userId">{{ du.name }}{{ du.bond === 'company' && du.bondStatus === 'accepted' ? ' (empresa ' + du.companyName + ')' : planActive(du.periodicPlan) ? ' (plano ' + periodLabels[du.periodicPlan!.period].toLowerCase() + ')' : ' (' + du.credits + ' créditos)' }}</option> }
           </select>
           @if (selectedUser(); as sd) {
-            @if (sd.bond === 'company' && sd.bondStatus === 'accepted') { <span class="hint">Colaborador de {{ sd.companyName }}: o crédito sai do pacote da empresa.</span> }
+            @if (sd.bond === 'company' && sd.bondStatus === 'accepted') { <span class="hint">Colaborador de {{ sd.companyName }}: o crédito sai do pacote da empresa (ou não gasta, se a empresa tiver um plano periódico activo).</span> }
+            @else if (planActive(sd.periodicPlan)) { <span class="hint">Tem um plano {{ periodLabels[sd.periodicPlan!.period].toLowerCase() }} activo até {{ sd.periodicPlan!.endsAt | date: 'dd/MM/y HH:mm' }}: não gasta créditos.</span> }
             @else if (sd.credits < 1) { <span class="field-error">Sem créditos: é preciso comprar um pacote.</span> }
             @else { <span class="hint">Fica com {{ sd.credits - 1 }} crédito(s) depois de criar.</span> }
           }

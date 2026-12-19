@@ -10,7 +10,7 @@ import { AppUsersService, CompaniesService, PackagesService, PurchasesService } 
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
 import { statusQuery } from '../../core/utils/status-query';
-import { PURCHASE_STATUS, formatKz } from '../../core/utils/labels';
+import { PERIOD_DURATION, PERIOD_LABELS, PURCHASE_STATUS, formatKz, packageSummary } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { IconComponent } from '../../shared/components/icon.component';
 import { ModalComponent } from '../../shared/components/modal.component';
@@ -42,6 +42,9 @@ export class PurchasesComponent implements OnInit {
   protected readonly statusMeta = PURCHASE_STATUS;
   protected readonly eventLabel = EVENT_LABEL;
   protected readonly formatKz = formatKz;
+  protected readonly packageSummary = packageSummary;
+  protected readonly periodLabels = PERIOD_LABELS;
+  protected readonly periodDuration = PERIOD_DURATION;
   protected readonly filters: ('' | PurchaseStatus)[] = ['pending_validation', 'awaiting_proof', 'approved', 'rejected', ''];
 
   /** ?ver=<id> abre uma compra; ?utilizador=<id> filtra por utilizador. */
@@ -168,12 +171,12 @@ export class PurchasesComponent implements OnInit {
   async approve(p: Purchase) {
     const ok = await this.confirm.ask({
       title: 'Aprovar o comprovativo?',
-      message: `${p.companyName ? 'A empresa ' + p.companyName : p.userName} recebe ${p.package.credits} ${p.package.credits === 1 ? 'crédito' : 'créditos'} (pacote ${p.package.name}, ${formatKz(p.package.price)}). Confirme que o pagamento foi recebido.`,
-      confirmLabel: 'Aprovar e somar créditos',
+      message: `${p.companyName ? 'A empresa ' + p.companyName : p.userName} recebe ${this.grantText(p)} (pacote ${p.package.name}, ${formatKz(p.package.price)}). Confirme que o pagamento foi recebido.`,
+      confirmLabel: this.isPeriodic(p) ? 'Aprovar e dar o plano' : 'Aprovar e somar créditos',
     });
     if (!ok) return;
     this.busy.set(true);
-    this.purchases.approve(p.id).subscribe(this.after(`Aprovado: ${p.package.credits} crédito(s) somados a ${p.userName}.`));
+    this.purchases.approve(p.id).subscribe(this.after(`Aprovado: ${this.grantedText(p)} a ${p.companyName ?? p.userName}.`));
   }
 
   verify(p: Purchase) {
@@ -183,7 +186,7 @@ export class PurchasesComponent implements OnInit {
         this.verifying.set(false);
         this.show(data);
         this.load();
-        if (data.status === 'approved') this.toast.success(`Comprovativo válido: compra aprovada e ${data.package.credits} crédito(s) somados.`);
+        if (data.status === 'approved') this.toast.success(`Comprovativo válido: compra aprovada, ${this.grantedText(data)}.`);
         else if (data.status === 'rejected') this.toast.info(`Compra rejeitada: ${data.rejectionReason ?? 'veja o resultado'}`);
         else this.toast.info('Verificação concluída: a compra continua por validar. Veja o resultado.');
       },
@@ -201,12 +204,25 @@ export class PurchasesComponent implements OnInit {
   async reevaluate(p: Purchase) {
     const ok = await this.confirm.ask({
       title: 'Reavaliar e aprovar a compra?',
-      message: `Foi rejeitada${p.rejectionReason ? ` (“${p.rejectionReason}”)` : ''}. Use quando o cliente reclamou e confirmou o pagamento: ${p.companyName ? 'a empresa ' + p.companyName : p.userName} recebe ${p.package.credits} ${p.package.credits === 1 ? 'crédito' : 'créditos'} (pacote ${p.package.name}, ${formatKz(p.package.price)}).`,
+      message: `Foi rejeitada${p.rejectionReason ? ` (“${p.rejectionReason}”)` : ''}. Use quando o cliente reclamou e confirmou o pagamento: ${p.companyName ? 'a empresa ' + p.companyName : p.userName} recebe ${this.grantText(p)} (pacote ${p.package.name}, ${formatKz(p.package.price)}).`,
       confirmLabel: 'Reavaliar e aprovar',
     });
     if (!ok) return;
     this.busy.set(true);
-    this.purchases.reevaluate(p.id, 'Reavaliada depois de reclamação do cliente').subscribe(this.after(`Reavaliada e aprovada: ${p.package.credits} crédito(s) somados.`));
+    this.purchases.reevaluate(p.id, 'Reavaliada depois de reclamação do cliente').subscribe(this.after(`Reavaliada e aprovada: ${this.grantedText(p)}.`));
+  }
+
+  private isPeriodic(p: Purchase) { return p.package.type === 'periodic' && !!p.package.period; }
+
+  /** O que a aprovação dá: créditos, ou itinerários ilimitados durante o período. */
+  private grantText(p: Purchase) {
+    if (this.isPeriodic(p)) return `itinerários ilimitados durante ${PERIOD_DURATION[p.package.period!]}, a contar da aprovação (ou do fim do plano que ainda tiver activo)`;
+    return `${p.package.credits} ${p.package.credits === 1 ? 'crédito' : 'créditos'}`;
+  }
+
+  private grantedText(p: Purchase) {
+    if (this.isPeriodic(p)) return `plano ${PERIOD_LABELS[p.package.period!].toLowerCase()} dado`;
+    return `${p.package.credits} crédito(s) somados`;
   }
 
   async cancel(p: Purchase) {

@@ -74,7 +74,7 @@
               <li>
                 <div>
                   <strong>{{ p.userName }}</strong>
-                  <span class="subtle">{{ p.package.name }}, {{ p.package.credits }} itinerário(s)</span>
+                  <span class="subtle">{{ p.package.name }}, {{ packageSummary(p.package) }}</span>
                 </div>
                 <span class="money">{{ formatKz(p.package.price) }}</span>
                 <a class="btn sm" routerLink="/compras" [queryParams]="{ ver: p.id }">{{ auth.can('purchases.validate') ? 'Validar' : 'Ver' }}</a>
