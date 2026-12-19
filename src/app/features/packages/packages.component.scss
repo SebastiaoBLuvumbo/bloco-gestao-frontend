@@ -34,3 +34,6 @@
   font-size: 12.5px !important; font-weight: 600; }
 .hint { display: block; margin-top: 6px; }
 .pkg .vat { font-size: 12.5px; margin-top: 2px; }
+.count { text-align: right; } .count.over { color: var(--danger, #b42318); font-weight: 600; }
+/* Os campos lado a lado alinham pelo topo (a ajuda do preço não empurra o campo do lado) */
+#pkg-form .form-row { align-items: start; }

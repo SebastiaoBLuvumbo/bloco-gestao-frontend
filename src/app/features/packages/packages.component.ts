@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Package, PackageType, Period, SponsorshipSettings } from '../../core/models/api.models';
 import { AuthService } from '../../core/services/auth.service';
@@ -32,6 +33,7 @@ export class PackagesComponent implements OnInit {
   protected readonly periodLabels = PERIOD_LABELS;
   protected readonly periodDuration = PERIOD_DURATION;
   protected readonly periods = PERIODS;
+  protected readonly descriptionMax = 300;
   protected readonly formatRate = formatRate;
   protected readonly withVat = withVat;
   /** IVA das Definições (null enquanto carrega). */
@@ -42,10 +44,12 @@ export class PackagesComponent implements OnInit {
   protected readonly editing = signal<Package | null | undefined>(undefined);
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
+  /** Campos por corrigir (ao tentar guardar); some quando o formulário fica válido. */
+  protected readonly invalidNotice = signal<string | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(80)]],
-    description: ['', [Validators.maxLength(300)]],
+    description: ['', [Validators.maxLength(300)]],  // = descriptionMax e o limite da API
     /** credits: dá itinerários; periodic: itinerários ilimitados durante o período (sem créditos). */
     type: ['credits' as PackageType],
     period: ['monthly' as Period],
@@ -63,6 +67,10 @@ export class PackagesComponent implements OnInit {
     sponsorCredits: [1, this.sponsorshipCredits],
     sponsoredCredits: [1, this.sponsorshipCredits],
   });
+
+  constructor() {
+    this.form.statusChanges.pipe(takeUntilDestroyed()).subscribe((status) => { if (status === 'VALID') this.invalidNotice.set(null); });
+  }
 
   ngOnInit() {
     this.load();
@@ -103,12 +111,21 @@ export class PackagesComponent implements OnInit {
 
   open(pkg: Package | null) {
     this.formError.set(null);
+    this.invalidNotice.set(null);
     this.form.reset({
       name: pkg?.name ?? '', description: pkg?.description ?? '', type: pkg?.type ?? 'credits', period: pkg?.period ?? 'monthly',
       credits: pkg?.type === 'periodic' ? 10 : pkg?.credits ?? 10, price: pkg?.price ?? 0, active: pkg?.active ?? true,
     });
     this.setType(this.form.controls.type.value);
     this.editing.set(pkg);
+  }
+
+  private invalidFields(): string {
+    const labels: Record<string, string> = { name: 'Nome', credits: 'Itinerários incluídos', price: 'Preço', description: 'Descrição' };
+    return Object.entries(this.form.controls)
+      .filter(([, c]) => c.enabled && c.invalid)
+      .map(([key, c]) => `${labels[key] ?? key}: ${(fieldError(c) ?? 'valor inválido').replace(/\.$/, '').toLowerCase()}`)
+      .join('; ');
   }
 
   /** Num pacote periódico não se indicam itinerários: o campo sai da validação. */
@@ -122,7 +139,13 @@ export class PackagesComponent implements OnInit {
   pricePerCredit(p: { price: number; total?: number; credits: number }) { return p.credits ? (p.total ?? p.price) / p.credits : 0; }
 
   save() {
-    if (this.form.invalid) return markAllTouched(this.form);
+    if (this.form.invalid) {
+      // Nunca falhar em silêncio: diz qual campo corrigir, mesmo que o erro fique fora de vista
+      this.form.markAllAsTouched();
+      this.invalidNotice.set(`Corrija antes de guardar: ${this.invalidFields()}.`);
+      return markAllTouched(this.form);
+    }
+    this.invalidNotice.set(null);
     const v = this.form.getRawValue();
     const periodic = v.type === 'periodic';
     const body = {

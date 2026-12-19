@@ -94,6 +94,7 @@
   <app-modal [title]="editing() ? 'Editar pacote' : 'Novo pacote'" subtitle="As compras já feitas mantêm o preço, os créditos e o período da altura." (closed)="editing.set(undefined)">
     <form id="pkg-form" class="form-grid" [formGroup]="form" (ngSubmit)="save()" novalidate>
       @if (formError()) { <div class="form-alert" role="alert"><app-icon name="alert" [size]="16" /><span>{{ formError() }}</span></div> }
+      @if (invalidNotice()) { <div class="form-alert warn" role="alert"><app-icon name="alert" [size]="16" /><span>{{ invalidNotice() }}</span></div> }
       <div class="field">
         <label for="p-name">Nome</label>
         <input id="p-name" class="input" formControlName="name" placeholder="Ex.: Pacote 30 itinerários" [class.invalid]="fieldError(form.controls.name)" />
@@ -127,12 +128,17 @@
           <label for="p-price">Preço sem IVA (Kz)</label>
           <input id="p-price" class="input num" type="number" min="0" step="0.01" formControlName="price" [class.invalid]="fieldError(form.controls.price)" />
           @if (fieldError(form.controls.price); as m) { <span class="field-error">{{ m }}</span> }
-          @else if (vatRate(); as rate) { <span class="hint">Com IVA de {{ formatRate(rate) }}: {{ formatKz(withVat(+form.controls.price.value || 0, rate).total) }} (o que a app cobra).</span> }
+          @else {
+            <!-- Mostra como o valor foi lido: "2.500" num campo numérico é 2,5 (o ponto é a vírgula decimal) -->
+            <span class="hint">{{ formatKz(+form.controls.price.value || 0) }} sem IVA@if (vatRate(); as rate) {; com IVA de {{ formatRate(rate) }}: {{ formatKz(withVat(+form.controls.price.value || 0, rate).total) }} (o que a app cobra)}.</span>
+          }
         </div>
       </div>
       <div class="field">
         <label for="p-desc">Descrição <span class="optional">(opcional, aparece na app)</span></label>
-        <textarea id="p-desc" class="textarea" rows="2" formControlName="description"></textarea>
+        <textarea id="p-desc" class="textarea" rows="2" formControlName="description" [class.invalid]="fieldError(form.controls.description)" aria-describedby="p-desc-count"></textarea>
+        @if (fieldError(form.controls.description); as m) { <span class="field-error">{{ m }}</span> }
+        <span class="hint count" id="p-desc-count" [class.over]="form.controls.description.value.length > descriptionMax">{{ form.controls.description.value.length }}/{{ descriptionMax }} caracteres</span>
       </div>
       <label class="check"><input type="checkbox" formControlName="active" /> À venda (visível na app)</label>
     </form>
