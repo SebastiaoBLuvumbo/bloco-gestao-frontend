@@ -45,3 +45,4 @@ h3.sub { font-size: 14px; font-weight: 600; color: var(--text); margin: 0 0 8px;
 .plan-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 600; }
 .plan-line { display: flex; align-items: center; gap: 6px; margin: 0 0 14px; font-size: 13.5px; }
 .plan-line:not(.subtle) { color: var(--accent-ink); }
+.vat-line { margin: 0 0 12px; font-size: 13.5px; }

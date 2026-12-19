@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   BlockRef, BuildingRef, CreditTransaction, Dashboard, AppUser, AppUserPayload, Itinerary, ItineraryPayload,
   ListParams, Paginated, Package, PackagePayload, Purchase, Status, Bank, BankPayload,
-  BuildingValues, Company, CompanyPayload, CompanyStatus, Complaint, ComplaintPayload, ComplaintStatus, Rectification, SponsorshipSettings, Suggestion,
+  BuildingValues, Company, CompanyPayload, CompanyStatus, Complaint, ComplaintPayload, ComplaintStatus, Rectification, SponsorshipSettings, Suggestion, VatSettings,
 } from '../models/api.models';
 import { toParams } from '../utils/http.utils';
 
@@ -42,6 +42,9 @@ export class PackagesService {
   /** Créditos de patrocínio (definidos junto dos pacotes). */
   sponsorship() { return this.http.get<{ data: SponsorshipSettings }>(`${api}/settings/sponsorship`); }
   saveSponsorship(b: { sponsorCredits: number; sponsoredCredits: number }) { return this.http.put<{ data: SponsorshipSettings }>(`${api}/settings/sponsorship`, b); }
+  /** IVA dos pacotes (nas Definições). */
+  vat() { return this.http.get<{ data: VatSettings }>(`${api}/settings/vat`); }
+  saveVat(rate: number) { return this.http.put<{ data: VatSettings }>(`${api}/settings/vat`, { rate }); }
 }
 
 @Injectable({ providedIn: 'root' })

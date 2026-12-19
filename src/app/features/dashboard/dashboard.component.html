@@ -29,7 +29,7 @@
     <div class="kpi">
       <span class="kpi-label"><app-icon name="coins" [size]="16" /> Vendas aprovadas</span>
       <strong class="kpi-value money">{{ formatKz(d.purchases.revenue) }}</strong>
-      <span class="kpi-foot">{{ d.purchases.approved }} compra(s); {{ d.purchases.approvedThisMonth }} este mês</span>
+      <span class="kpi-foot">{{ d.purchases.approved }} compra(s); {{ d.purchases.approvedThisMonth }} este mês@if (d.purchases.vatCollected) { ; inclui {{ formatKz(d.purchases.vatCollected) }} de IVA }</span>
     </div>
     <div class="kpi">
       <span class="kpi-label"><app-icon name="route" [size]="16" /> Créditos</span>
@@ -76,7 +76,7 @@
                   <strong>{{ p.userName }}</strong>
                   <span class="subtle">{{ p.package.name }}, {{ packageSummary(p.package) }}</span>
                 </div>
-                <span class="money">{{ formatKz(p.package.price) }}</span>
+                <span class="money">{{ formatKz(p.package.total) }}</span>
                 <a class="btn sm" routerLink="/compras" [queryParams]="{ ver: p.id }">{{ auth.can('purchases.validate') ? 'Validar' : 'Ver' }}</a>
               </li>
             }

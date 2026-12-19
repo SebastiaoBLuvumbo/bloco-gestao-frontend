@@ -45,7 +45,7 @@ export const routes: Routes = [
         data: { title: 'Actividades', description: 'Histórico das acções da equipa e dos utilizadores.' } satisfies PageData,
         loadComponent: () => import('./features/activities/activities.component').then((m) => m.ActivitiesComponent) },
       { path: 'definicoes', title: 'Definições · BLOCO Gestão',
-        data: { title: 'Definições', description: 'A sua conta e a sessão actual.' } satisfies PageData,
+        data: { title: 'Definições', description: 'A sua conta, a sessão actual e o IVA dos pacotes.' } satisfies PageData,
         loadComponent: () => import('./features/settings/settings.component').then((m) => m.SettingsComponent) },
     ],
   },

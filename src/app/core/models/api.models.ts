@@ -94,6 +94,15 @@ export interface AppUserSponsorship {
   /** Contas registadas com o código desta conta. */
   sponsoredCount: number;
 }
+/** IVA dos pacotes (Definições): o preço de cada pacote é sem IVA e o cliente paga o total. */
+export interface VatSettings {
+  /** Taxa em % (0: sem IVA). */
+  rate: number;
+  updatedAt: string | null;
+  updatedByName: string | null;
+}
+/** Preço sem IVA, IVA e total a pagar (com o IVA em vigor, ou o da altura da compra). */
+export interface PriceBreakdown { price: number; vatRate: number; vatAmount: number; total: number }
 /** Créditos de patrocínio, dados às duas contas quando a primeira compra de quem foi patrocinado é aprovada. */
 export interface SponsorshipSettings {
   sponsorCredits: number;
@@ -158,7 +167,13 @@ export interface Package {
   period: Period | null;
   /** Itinerários incluídos (0 nos periódicos). */
   credits: number;
+  /** Preço sem IVA. */
   price: number;
+  /** IVA em vigor (Definições). */
+  vatRate: number;
+  vatAmount: number;
+  /** O que a app cobra: preço + IVA. */
+  total: number;
   active: boolean;
   purchaseCount: number;
   createdAt: string;
@@ -201,7 +216,8 @@ export interface Purchase {
   companyId: string | null;
   companyName: string | null;
   packageId: string;
-  package: { name: string; credits: number; price: number; type: PackageType; period: Period | null };
+  /** Cópia do pacote e do IVA da altura da compra (total: o valor pago). */
+  package: { name: string; credits: number; type: PackageType; period: Period | null } & PriceBreakdown;
   /** Pacote periódico aprovado: o período que esta compra deu. */
   planPeriod: { startsAt: string; endsAt: string } | null;
   status: PurchaseStatus;
@@ -287,7 +303,8 @@ export interface Dashboard {
   users: { total: number; active: number; withCredits: number; creditsAvailable: number; byKind: Record<AppUserKind, number>; pendingBonds: number };
   companies: { total: number; pending: number; active: number; creditsAvailable: number };
   packages: { active: number };
-  purchases: { awaitingProof: number; pendingValidation: number; approved: number; revenue: number; creditsSold: number; approvedThisMonth: number };
+  /** revenue: valor recebido (com IVA); vatCollected: IVA incluído nesse valor. */
+  purchases: { awaitingProof: number; pendingValidation: number; approved: number; revenue: number; vatCollected: number; creditsSold: number; approvedThisMonth: number };
   itineraries: Record<ItineraryStatus, number>;
   pendingValidation: Purchase[];
   recentItineraries: Itinerary[];

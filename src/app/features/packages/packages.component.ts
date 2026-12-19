@@ -7,7 +7,7 @@ import { ConfirmService } from '../../core/services/confirm.service';
 import { PackagesService } from '../../core/services/gestao.service';
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
-import { PERIOD_DURATION, PERIOD_LABELS, PERIODS, formatKz } from '../../core/utils/labels';
+import { PERIOD_DURATION, PERIOD_LABELS, PERIODS, formatKz, formatRate, withVat } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { fieldError, markAllTouched } from '../../shared/components/form-utils';
 import { IconComponent } from '../../shared/components/icon.component';
@@ -32,6 +32,10 @@ export class PackagesComponent implements OnInit {
   protected readonly periodLabels = PERIOD_LABELS;
   protected readonly periodDuration = PERIOD_DURATION;
   protected readonly periods = PERIODS;
+  protected readonly formatRate = formatRate;
+  protected readonly withVat = withVat;
+  /** IVA das Definições (null enquanto carrega). */
+  protected readonly vatRate = signal<number | null>(null);
 
   protected readonly list = signal<Package[] | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -60,7 +64,11 @@ export class PackagesComponent implements OnInit {
     sponsoredCredits: [1, this.sponsorshipCredits],
   });
 
-  ngOnInit() { this.load(); this.loadSponsorship(); }
+  ngOnInit() {
+    this.load();
+    this.loadSponsorship();
+    this.packages.vat().subscribe({ next: ({ data }) => this.vatRate.set(data.rate), error: () => this.vatRate.set(null) });
+  }
 
   loadSponsorship() {
     this.sponsorshipError.set(null);
@@ -110,7 +118,8 @@ export class PackagesComponent implements OnInit {
     else this.form.controls.credits.enable();
   }
 
-  pricePerCredit(p: { price: number; credits: number }) { return p.credits ? p.price / p.credits : 0; }
+  /** Por itinerário, com o IVA (o que o cliente paga). */
+  pricePerCredit(p: { price: number; total?: number; credits: number }) { return p.credits ? (p.total ?? p.price) / p.credits : 0; }
 
   save() {
     if (this.form.invalid) return markAllTouched(this.form);

@@ -1,5 +1,7 @@
 <div class="toolbar-row">
-  <p class="muted">Pacotes que os utilizadores compram na app: de itinerários, ou periódicos (itinerários ilimitados durante um período, a contar da aprovação da compra). Só os pacotes activos aparecem para compra.</p>
+  <p class="muted">Pacotes que os utilizadores compram na app: de itinerários, ou periódicos (itinerários ilimitados durante um período, a contar da aprovação da compra). Só os pacotes activos aparecem para compra.
+    @if (vatRate(); as rate) { Os preços são sem IVA; a app mostra e cobra o total, com IVA de {{ formatRate(rate) }} (nas Definições). }
+    @else if (vatRate() === 0) { Sem IVA: pode defini-lo nas Definições. }</p>
   @if (auth.can('packages.manage')) {
     <button type="button" class="btn btn-primary" (click)="open(null)"><app-icon name="plus" [size]="16" /> Novo pacote</button>
   }
@@ -56,11 +58,13 @@
           <h3>{{ p.name }}</h3>
           @if (p.type === 'periodic' && p.period) {
             <div class="qty"><strong>Ilimitado</strong><span class="period-tag">{{ periodLabels[p.period] }}</span></div>
-            <div class="price money">{{ formatKz(p.price) }}</div>
+            <div class="price money">{{ formatKz(p.total) }}</div>
+            @if (p.vatRate) { <div class="vat subtle">{{ formatKz(p.price) }} + IVA {{ formatRate(p.vatRate) }} ({{ formatKz(p.vatAmount) }})</div> }
             <div class="unit subtle">Itinerários sem gastar créditos durante {{ periodDuration[p.period] }}, a contar da aprovação</div>
           } @else {
             <div class="qty"><strong class="num">{{ p.credits }}</strong><span>{{ p.credits === 1 ? 'itinerário' : 'itinerários' }}</span></div>
-            <div class="price money">{{ formatKz(p.price) }}</div>
+            <div class="price money">{{ formatKz(p.total) }}</div>
+            @if (p.vatRate) { <div class="vat subtle">{{ formatKz(p.price) }} + IVA {{ formatRate(p.vatRate) }} ({{ formatKz(p.vatAmount) }})</div> }
             <div class="unit subtle">{{ formatKz(pricePerCredit(p)) }} por itinerário</div>
           }
           @if (p.description) { <p class="desc">{{ p.description }}</p> }
@@ -120,9 +124,10 @@
           </div>
         }
         <div class="field">
-          <label for="p-price">Preço (Kz)</label>
+          <label for="p-price">Preço sem IVA (Kz)</label>
           <input id="p-price" class="input num" type="number" min="0" step="0.01" formControlName="price" [class.invalid]="fieldError(form.controls.price)" />
           @if (fieldError(form.controls.price); as m) { <span class="field-error">{{ m }}</span> }
+          @else if (vatRate(); as rate) { <span class="hint">Com IVA de {{ formatRate(rate) }}: {{ formatKz(withVat(+form.controls.price.value || 0, rate).total) }} (o que a app cobra).</span> }
         </div>
       </div>
       <div class="field">

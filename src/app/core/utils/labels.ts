@@ -93,3 +93,15 @@ export function packageSummary(p: { type?: PackageType; period?: Period | null; 
 export function planActive(plan: { endsAt: string } | null | undefined): boolean {
   return !!plan && Date.parse(plan.endsAt) > Date.now();
 }
+
+/** "14%" ou "14,5%". */
+export function formatRate(rate: number): string {
+  return `${String(rate).replace('.', ',')}%`;
+}
+
+/** Preço com IVA, arredondado a cêntimos (o mesmo cálculo das APIs). */
+export function withVat(price: number, rate: number): { vatAmount: number; total: number } {
+  const round = (v: number) => Math.round(v * 100) / 100;
+  const vatAmount = round((price * rate) / 100);
+  return { vatAmount, total: round(price + vatAmount) };
+}

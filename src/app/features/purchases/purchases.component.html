@@ -35,7 +35,7 @@
                 @else { <strong class="name">{{ p.userName }}</strong><span class="sub">{{ p.source === 'app' ? 'pela app' : 'no backoffice' }}</span> }
               </td>
               <td>{{ p.package.name }}</td>
-              <td class="right money">{{ formatKz(p.package.price) }}</td>
+              <td class="right money" [title]="p.package.vatRate ? formatKz(p.package.price) + ' + IVA ' + formatRate(p.package.vatRate) : 'Sem IVA'">{{ formatKz(p.package.total) }}</td>
               <td class="right">
                 @if (p.package.type === 'periodic' && p.package.period) { <span class="plan-tag" title="Itinerários ilimitados">{{ periodLabels[p.package.period] }}</span> }
                 @else { <span class="num">{{ p.package.credits }}</span> }
@@ -66,11 +66,15 @@
 </section>
 
 @if (viewing(); as p) {
-  <app-modal [title]="'Compra de ' + (p.companyName ?? p.userName)" [subtitle]="p.package.name + ', ' + packageSummary(p.package) + ', ' + formatKz(p.package.price)" size="wide" (closed)="close()">
+  <app-modal [title]="'Compra de ' + (p.companyName ?? p.userName)" [subtitle]="p.package.name + ', ' + packageSummary(p.package) + ', ' + formatKz(p.package.total)" size="wide" (closed)="close()">
     <div class="head-line">
       <span class="tone" [class]="statusMeta[p.status].tone">{{ statusMeta[p.status].label }}</span>
       @if (p.reviewedByName) { <span class="subtle">{{ p.status === 'approved' ? 'Aprovada' : 'Rejeitada' }} por {{ p.reviewedByName }} em {{ p.reviewedAt | date: "d 'de' MMM, HH:mm" }}</span> }
     </div>
+    <p class="vat-line subtle">
+      @if (p.package.vatRate) { Valor a pagar {{ formatKz(p.package.total) }}: preço {{ formatKz(p.package.price) }} + IVA de {{ formatRate(p.package.vatRate) }} ({{ formatKz(p.package.vatAmount) }}), à data da compra. }
+      @else { Valor a pagar {{ formatKz(p.package.total) }} (sem IVA). }
+    </p>
     @if (p.planPeriod; as pp) {
       <p class="plan-line"><app-icon name="check" [size]="15" /> Plano {{ p.package.period ? periodLabels[p.package.period].toLowerCase() : 'periódico' }}: itinerários ilimitados de {{ pp.startsAt | date: 'dd/MM/y HH:mm' }} a {{ pp.endsAt | date: 'dd/MM/y HH:mm' }}.</p>
     } @else if (p.package.type === 'periodic' && p.package.period && p.status !== 'approved' && p.status !== 'rejected') {
@@ -227,7 +231,7 @@
       <div class="field"><label for="n-pkg">Pacote</label>
         <select id="n-pkg" class="select" (change)="newPackage.set($any($event.target).value)">
           <option value="">Escolher pacote</option>
-          @for (pk of packages(); track pk.id) { <option [value]="pk.id">{{ pk.name }}: {{ packageSummary(pk) }}, {{ formatKz(pk.price) }}</option> }
+          @for (pk of packages(); track pk.id) { <option [value]="pk.id">{{ pk.name }}: {{ packageSummary(pk) }}, {{ formatKz(pk.total) }}{{ pk.vatRate ? ' com IVA' : '' }}</option> }
         </select></div>
       @if (selectedPackage(); as pk) {
         @if (pk.type === 'periodic' && pk.period) { <p class="hint">Depois de validado o comprovativo, fica com itinerários ilimitados durante {{ periodDuration[pk.period] }}, a contar da aprovação.</p> }

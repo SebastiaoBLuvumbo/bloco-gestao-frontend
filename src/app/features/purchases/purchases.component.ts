@@ -10,7 +10,7 @@ import { AppUsersService, CompaniesService, PackagesService, PurchasesService } 
 import { ToastService } from '../../core/services/toast.service';
 import { apiErrorMessage } from '../../core/utils/http.utils';
 import { statusQuery } from '../../core/utils/status-query';
-import { PERIOD_DURATION, PERIOD_LABELS, PURCHASE_STATUS, formatKz, packageSummary } from '../../core/utils/labels';
+import { PERIOD_DURATION, PERIOD_LABELS, PURCHASE_STATUS, formatKz, formatRate, packageSummary } from '../../core/utils/labels';
 import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { IconComponent } from '../../shared/components/icon.component';
 import { ModalComponent } from '../../shared/components/modal.component';
@@ -43,6 +43,7 @@ export class PurchasesComponent implements OnInit {
   protected readonly eventLabel = EVENT_LABEL;
   protected readonly formatKz = formatKz;
   protected readonly packageSummary = packageSummary;
+  protected readonly formatRate = formatRate;
   protected readonly periodLabels = PERIOD_LABELS;
   protected readonly periodDuration = PERIOD_DURATION;
   protected readonly filters: ('' | PurchaseStatus)[] = ['pending_validation', 'awaiting_proof', 'approved', 'rejected', ''];
@@ -171,7 +172,7 @@ export class PurchasesComponent implements OnInit {
   async approve(p: Purchase) {
     const ok = await this.confirm.ask({
       title: 'Aprovar o comprovativo?',
-      message: `${p.companyName ? 'A empresa ' + p.companyName : p.userName} recebe ${this.grantText(p)} (pacote ${p.package.name}, ${formatKz(p.package.price)}). Confirme que o pagamento foi recebido.`,
+      message: `${p.companyName ? 'A empresa ' + p.companyName : p.userName} recebe ${this.grantText(p)} (pacote ${p.package.name}, ${this.paidText(p)}). Confirme que o pagamento foi recebido.`,
       confirmLabel: this.isPeriodic(p) ? 'Aprovar e dar o plano' : 'Aprovar e somar créditos',
     });
     if (!ok) return;
@@ -204,12 +205,17 @@ export class PurchasesComponent implements OnInit {
   async reevaluate(p: Purchase) {
     const ok = await this.confirm.ask({
       title: 'Reavaliar e aprovar a compra?',
-      message: `Foi rejeitada${p.rejectionReason ? ` (“${p.rejectionReason}”)` : ''}. Use quando o cliente reclamou e confirmou o pagamento: ${p.companyName ? 'a empresa ' + p.companyName : p.userName} recebe ${this.grantText(p)} (pacote ${p.package.name}, ${formatKz(p.package.price)}).`,
+      message: `Foi rejeitada${p.rejectionReason ? ` (“${p.rejectionReason}”)` : ''}. Use quando o cliente reclamou e confirmou o pagamento: ${p.companyName ? 'a empresa ' + p.companyName : p.userName} recebe ${this.grantText(p)} (pacote ${p.package.name}, ${this.paidText(p)}).`,
       confirmLabel: 'Reavaliar e aprovar',
     });
     if (!ok) return;
     this.busy.set(true);
     this.purchases.reevaluate(p.id, 'Reavaliada depois de reclamação do cliente').subscribe(this.after(`Reavaliada e aprovada: ${this.grantedText(p)}.`));
+  }
+
+  /** Valor que o cliente tinha de transferir: o total, com o IVA da altura da compra. */
+  private paidText(p: Purchase) {
+    return p.package.vatRate ? `${formatKz(p.package.total)} com IVA de ${formatRate(p.package.vatRate)}` : formatKz(p.package.total);
   }
 
   private isPeriodic(p: Purchase) { return p.package.type === 'periodic' && !!p.package.period; }
